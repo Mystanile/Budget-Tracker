@@ -1,13 +1,24 @@
 # ---------------------------------------------------------------------------
 # Financial data. This repo is going to be public — nothing below ever ships.
+#
+# Broader than strictly necessary on purpose. The cost of an extra pattern is
+# nothing; the cost of a missed one is a real bank balance on the internet,
+# permanently, because git history keeps what you delete.
 # ---------------------------------------------------------------------------
 *.db
 *.db-wal
 *.db-shm
+*.db-journal
 *.sqlite
 *.sqlite3
+*.sqlite-journal
 data/
+backups/
 *.csv
+*.ofx
+*.qfx
+*.bak
+*.dump
 
 # Environment
 .env
