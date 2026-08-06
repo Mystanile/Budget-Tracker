@@ -9,13 +9,13 @@ credit cards wrong.
 
 Spreadsheets fall down in the same three places, and all three matter:
 
-**Credit cards get treated like bank accounts.** They aren't — a card balance
+**Credit cards get treated like bank accounts.** A card balance
 is money you *owe*, so it has to subtract from your net worth rather than add
 to it.
 
 **Paying the card counts as spending, again.** You already recorded the $80 of
 groceries when you bought them. If the $500 payment also counts, you've
-double-counted, and your spending totals are quietly inflated forever.
+double-counted, and your spending totals are quietly inflated.
 
 **Changing this year's budget rewrites last year's numbers.** If your grocery
 limit lives in one cell and every month points at it, raising it in June makes
@@ -43,8 +43,8 @@ If you're reading this as a code sample, these are the decisions that took the
 most thought. All of them are written up properly in
 [docs/decisions.md](docs/decisions.md).
 
-**Money is stored as integer cents, and parsed with `Decimal`.** Floats are
-genuinely dangerous here: `int(float("0.29") * 100)` is `28`, not `29`. Across
+**Money is stored as integer cents, and parsed with `Decimal`.** Floats are 
+dangerous here: `int(float("0.29") * 100)` is `28`, not `29`. Across
 the first 200,000 cent values, 9,174 of them convert wrongly that way — about
 one in twenty-two. Frequent enough to corrupt a ledger, scattered enough that
 hand-picked test cases miss it.
