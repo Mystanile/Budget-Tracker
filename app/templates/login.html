@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in · Budget Tracker</title>
+  <script>
+    (function () {
+      var saved = localStorage.getItem("theme");
+      if (saved === "light" || saved === "dark") {
+        document.documentElement.setAttribute("data-theme", saved);
+      }
+    })();
+  </script>
+  <link rel="stylesheet" href="{{ url_for('static', path='css/app.css') }}">
+</head>
+<body class="signin">
+
+  {# Standalone rather than extending base.html: the toolbar links to pages
+     you cannot reach yet, and offering them would be a dead end. #}
+  <main class="signin__panel">
+    <div class="signin__brand" aria-hidden="true">B</div>
+    <h1 class="signin__title">Budget Tracker</h1>
+
+    <form method="post" action="/login" class="signin__form">
+      <input type="hidden" name="next" value="{{ next }}">
+
+      <label class="signin__label" for="password">Password</label>
+      <input class="input {% if error %}is-invalid{% endif %}"
+             type="password" id="password" name="password"
+             autocomplete="current-password" autofocus required>
+
+      {% if error %}
+        {# The message never says whether anything else was right — there is
+           only one account, so there is nothing to enumerate, but a vague
+           message costs nothing and stays correct if that ever changes. #}
+        <p class="form-error" role="alert">{{ error }}</p>
+      {% endif %}
+
+      <button class="btn" type="submit">Sign in</button>
+    </form>
+  </main>
+
+</body>
+</html>

@@ -8,6 +8,7 @@ from pathlib import Path
 
 from fastapi.templating import Jinja2Templates
 
+from app.config import settings
 from app.money import dollars_from_cents, format_cents
 
 TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
@@ -36,6 +37,10 @@ def bar_width(value: float | None) -> str:
         return "0"
     return f"{max(0.0, min(value, 100.0)):g}"
 
+
+# Available in every template without each route having to pass it. Read
+# through a lambda rather than captured now, so tests can toggle it.
+templates.env.globals["auth_enabled"] = lambda: settings.auth_enabled
 
 # Registering these as filters means templates can write `{{ x | money }}`
 # instead of repeating the formatting everywhere.

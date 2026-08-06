@@ -1,3 +1,4 @@
+import contextlib
 import sqlite3
 from collections.abc import Generator
 
@@ -6,7 +7,11 @@ from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app.config import DATA_DIR, settings
 
-DATA_DIR.mkdir(parents=True, exist_ok=True)
+# Best effort. On a host where the app directory is read-only, the database
+# lives somewhere else entirely — DATABASE_URL says where — and failing to
+# create an unused default directory should not stop the app booting.
+with contextlib.suppress(OSError):
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
 
 # check_same_thread=False: FastAPI runs synchronous endpoints in a threadpool,
 # so a pooled connection may be handed to a different thread than the one that

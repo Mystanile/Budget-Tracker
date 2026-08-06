@@ -299,6 +299,49 @@ nothing refreshes and the dialog stays open with what was typed.
 
 ---
 
+## Authentication
+
+**One password, not user accounts.** There is one person using this. Real
+accounts would mean a `user_id` on every table and a scoping clause in every
+query — a rewrite of the data layer for a capability nobody needs.
+
+**Login is off unless a password hash is configured.** Local development needs
+no setup, and a deployment that forgets to set one fails in the direction you
+notice immediately — it asks for no password — rather than the direction you
+discover months later.
+
+**The app refuses to start with a password hash but no session secret.** That
+pair would sign cookies with a fresh random key on every restart, logging you
+out constantly and looking like a bug rather than a misconfiguration.
+
+**Protection is middleware, not a per-route dependency.** A dependency guards
+the routes someone remembered to decorate. Middleware guards everything and
+names the exceptions in one visible list, so adding a page cannot leave it
+open by omission. The public list is pinned by a test.
+
+**scrypt from the standard library, not a plaintext password in an
+environment variable.** The hash is deliberately slow, which both raises the
+cost of guessing and rate-limits the login endpoint for free. Verification
+uses `compare_digest`, since a plain `==` returns early on the first differing
+byte and leaks how much of a guess was right.
+
+**A malformed hash fails closed.** `verify_password` returns False rather than
+raising, so a corrupted configuration value cannot become a way in.
+
+**`?next=` is validated.** Without the check, `/login?next=https://evil.example`
+turns the login page into an open redirect — a link that looks like it goes to
+this app and lands somewhere else.
+
+**Rejection is shaped to the caller**: 401 for `/api/*`, `HX-Redirect` for
+HTMX requests, and a 303 for everything else. An HTMX request that followed an
+ordinary redirect would paste the login page inside whatever panel asked.
+
+Not solved here: a real attempt limiter. On a serverless host each instance
+has its own memory, so an in-process counter is close to useless. The defence
+is a slow hash and a long password, and that is worth being honest about.
+
+---
+
 ## Testing
 
 **Tests never touch the development database.** Each run builds a throwaway
@@ -545,9 +588,26 @@ functions, so swapping the view layer later would not touch the application.
 
 ## Deployment
 
-**Local only.** The app runs on one machine against a local SQLite file. Real
-data is never committed — `.gitignore` excludes all database files.
+**A container with a mounted disk, not a serverless function.** Vercel was the
+first idea and it does not fit: its filesystem is read-only apart from `/tmp`,
+which is wiped between cold starts, so SQLite has nowhere to live. Making it
+work would have meant migrating to hosted Postgres — a database migration
+taken on purely to satisfy the host, not because anything about the
+application wanted it. A host with a real volume runs the same SQLite the
+development machine does, and nothing had to change.
+
+**One machine, deliberately.** SQLite expects a single writer and a volume can
+only be mounted by one machine, so this scales up rather than out. That is a
+correctness constraint, not a cost decision.
+
+**Migrations run at boot**, not as a separate release step. With one machine
+and one file there is no window where two versions race each other, and a
+deploy cannot land code ahead of its schema.
+
+**Real data is never committed.** `.gitignore` excludes every database file
+and `.dockerignore` keeps them out of image layers too — an image gets pushed
+to a registry and its layers are kept, so it has the same "it is in the
+history forever" problem as git.
 
 If a public demo is ever wanted, it should be a **separate deployment seeded
-with fabricated data**. Real personal finances should not be browsable by
-anyone reviewing the repo.
+with fabricated data**, never the instance holding real records.

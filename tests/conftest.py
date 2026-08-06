@@ -13,6 +13,14 @@ would quietly stop exercising the migrations, which are the thing that has to
 work on another machine.
 """
 
+import os
+
+# Set before anything imports app.config, which reads settings once at import.
+# Session cookies are HTTPS-only in production and the test client speaks
+# plain http, so without this the cookie is silently dropped and no test could
+# ever log in.
+os.environ.setdefault("COOKIE_SECURE", "false")
+
 from datetime import date
 
 import pytest

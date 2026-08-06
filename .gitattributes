@@ -1,0 +1,7 @@
+# You work on Windows and deploy to Linux. Normalising line endings in the
+# repo keeps a CRLF from reaching a shell script or Dockerfile, where the
+# stray carriage return produces an error that names the wrong problem.
+* text=auto eol=lf
+
+*.png binary
+*.db binary

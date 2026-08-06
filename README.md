@@ -69,6 +69,28 @@ layer could be replaced without touching the application.
 
 ![Savings goals](docs/screenshots/goals.png)
 
+## Signing in
+
+Locally there's no login — with no password configured, the app doesn't ask
+for one, which is what you want on your own machine.
+
+Anywhere reachable from the internet, set a password:
+
+```bash
+uv run python -m scripts.hash_password
+```
+
+That prints an `AUTH_PASSWORD_HASH` and a `SESSION_SECRET` to set as
+environment variables. Setting the hash is what switches login on. The app
+refuses to start with a hash but no secret, since that combination would sign
+cookies with a new key on every restart and log you straight back out.
+
+![Signing in](docs/screenshots/login.png)
+
+It's one password rather than user accounts, because there's one of me. Real
+accounts would mean a `user_id` on every table and a scoping clause in every
+query — a rewrite of the data layer for a capability nobody needs.
+
 ## Running it
 
 You need [uv](https://docs.astral.sh/uv/). The Python version is pinned in
@@ -86,6 +108,46 @@ Then open <http://127.0.0.1:8000>. There's an interactive API browser at
 
 Configuration is optional — every setting has a working default. Copy
 `.env.example` to `.env` if you want to change one.
+
+## Deploying it
+
+It runs as a container with a mounted disk, so the SQLite file survives
+restarts and deploys. `fly.toml` and the `Dockerfile` are set up for
+[Fly.io](https://fly.io); any host that gives you a persistent volume works
+the same way.
+
+You don't need Docker locally — Fly builds remotely.
+
+```bash
+fly launch --no-deploy          # decline its offer to rewrite fly.toml
+fly volumes create budget_data --size 1
+
+uv run python -m scripts.hash_password
+fly secrets set AUTH_PASSWORD_HASH='scrypt$...' SESSION_SECRET='...'
+
+fly deploy
+```
+
+If you installed the CLI through winget rather than Fly's own installer, the
+command is `flyctl` — no `fly` alias is created. And quote the secrets in
+single quotes: the hash contains `$`, which most shells will otherwise try to
+expand.
+
+Migrations run at boot rather than as a separate release step. There's one
+machine and one database file, so there's no window where two versions race
+each other, and a deploy can never land code ahead of its schema.
+
+**It stays on one machine deliberately.** SQLite expects a single writer, and
+a volume can only be mounted by one machine anyway — so `min_machines_running`
+is 0 and it scales to one, not out. It sleeps when idle and wakes on the next
+request, which costs a second or two on the first page load.
+
+**Back it up.** This is the only copy of your ledger. Fly snapshots volumes
+daily, but pulling your own copy occasionally is worth the ten seconds:
+
+```bash
+fly ssh console -C "cat /data/budget.db" > backup.db   # keep this out of the repo
+```
 
 ## Development
 

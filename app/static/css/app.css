@@ -716,6 +716,63 @@ select.input {
 }
 
 /* --------------------------------------------------------------------------
+   Sign in
+   -------------------------------------------------------------------------- */
+
+.signin {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  padding: var(--s-4);
+}
+
+.signin__panel {
+  width: min(320px, 100%);
+  padding: var(--s-5);
+  background: var(--panel);
+  border-radius: var(--r-card);
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s-3);
+}
+
+.signin__brand {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--r-button);
+  background: var(--blue);
+  color: var(--blue-ink);
+  font-weight: 700;
+}
+
+.signin__title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.signin__form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+}
+
+.signin__label {
+  font-size: var(--fs-label);
+  color: var(--text-2);
+}
+
+.signin__form .btn {
+  margin-top: var(--s-2);
+  padding: 8px;
+}
+
+/* --------------------------------------------------------------------------
    Dialogs
    -------------------------------------------------------------------------- */
 

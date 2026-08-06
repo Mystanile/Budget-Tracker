@@ -49,6 +49,11 @@
     {% block toolbar_actions %}{% endblock %}
 
     <button class="btn btn--quiet btn--icon" data-theme-toggle type="button">Auto</button>
+
+    {% if auth_enabled() %}
+      <button class="btn btn--quiet" type="button"
+              hx-post="/logout" hx-swap="none">Sign out</button>
+    {% endif %}
   </header>
 
   <main class="canvas">

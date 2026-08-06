@@ -1,0 +1,29 @@
+# Your financial records must never end up inside a container image. An image
+# gets pushed to a registry and its layers are kept — the same "it is in the
+# history forever" problem as git.
+data/
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+*.sqlite
+*.sqlite3
+*.csv
+.env
+.env.local
+
+# Not needed at runtime.
+.git/
+.github/
+.venv/
+tests/
+docs/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+README.md
