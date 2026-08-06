@@ -52,12 +52,23 @@ via adjustments.
 
 ## Transaction types
 
-| Type | Moves a balance | Counts toward budgets |
-|---|---|---|
-| `income` | yes | no (it is not spending) |
-| `expense` | yes | yes |
-| `transfer` | yes | **no** |
-| `adjustment` | yes | no |
+| Type | Sign | Moves a balance | Counts toward budgets |
+|---|---|---|---|
+| `income` | positive | yes | no (it is not spending) |
+| `expense` | negative | yes | yes |
+| `refund` | positive | yes | yes, **reducing** spend |
+| `transfer` | either | yes | **no** |
+| `adjustment` | either | yes | no |
+
+**`refund` is its own type rather than a positive `expense`.** Returning $40 of
+groceries has to reduce that category's spend, but it is not income — it is not
+new money. Keeping it separate preserves both numbers: "$600 spent, $40 back"
+rather than only a net $560, and `income` keeps meaning genuinely new money,
+which matters for the flow chart.
+
+The cost is that every query measuring spend must include *both* `expense` and
+`refund`. Forgetting one silently overstates spending, so the pair lives in a
+single constant, `BUDGETED_TYPES`, and nothing hard-codes `"expense"`.
 
 `adjustment` exists because some balances change without a real-world
 transaction — most importantly investment accounts moving with the market. It
@@ -86,6 +97,15 @@ A missing row means the category is untracked that month, which is meaningfully
 different from a limit of zero.
 
 **Categories are flat.** No parent/child hierarchy.
+
+**Spending exactly the limit is not over budget.** The comparison is
+`spent > limit`, not `>=`.
+
+**A month's spend counts every transaction dated in that month, including any
+dated in the future.** The alternative — counting only up to today — would make
+the same query return different answers depending on when it ran, and would
+force every test to fake the current date. This way budget math is a pure
+function of `(year, month)` with no dependency on the clock.
 
 ---
 
@@ -178,6 +198,89 @@ able to erase them.
 **Deferred: allocation template tables.** The income-splitting template is in
 v1 scope but has no tables yet. Adding new tables later is purely additive and
 costs nothing, so there is no reason to design them before building the feature.
+
+---
+
+## Goal progress
+
+**Progress counts only transactions tagged with the goal**, never the balance
+of a linked account. Two goals funded from one savings account is the case that
+breaks any balance-based design, and the seed data contains exactly that: a
+$7,000 savings account holding a $1,500 emergency fund and a $500 trip fund.
+
+Any *tagged* transaction counts, not only transfers. The schema permits tagging
+income — a bonus paid straight into savings — and silently ignoring it would be
+a confusing gap. The tag is what expresses intent.
+
+**The linked account's balance is reported alongside**, so the difference
+between "what I set aside for this" and "what is actually in the account" stays
+visible instead of being conflated. It is null rather than zero when no account
+is linked, since zero would read as a real balance.
+
+**Percentages are uncapped.** Overshooting reads as 130%, not a suspiciously
+tidy 100%, and `remaining_cents` goes negative so the surplus is legible.
+
+**`today` is a parameter, not a call to `date.today()` inside the
+calculation.** It is used only for the days-remaining countdown; leaving it
+unset keeps the function a pure result of the ledger, which is what tests want.
+
+---
+
+## Transfer handling
+
+**The API takes a positive amount and derives both signs.** Direction is
+expressed once — by which account is source and which is destination — rather
+than twice. No caller can get the two legs pointing the same way.
+
+**Both legs are written under a single commit**, so a failure part-way leaves
+nothing rather than a stranded half-transfer.
+
+**Transfers cannot be edited, only deleted and recreated.** Editing in place
+would mean re-deriving both legs from a partial payload, with several ways to
+end up inconsistent. Replacement has none of them.
+
+**Deletes operate on the whole group.** Single-leg edits and deletes through
+`/api/transactions` are refused with a 409, so the two-legs-summing-to-zero
+invariant has exactly one module that can break it.
+
+**A transfer reads as one event, not two rows.** `GET /api/transfers` returns
+source, destination and a positive amount; the two-row storage is an
+implementation detail the API does not leak. Pagination counts *groups*, so a
+page boundary can never fall between two legs of the same transfer.
+
+**A malformed group raises rather than being quietly patched over.** If the
+invariant is ever violated, that is a bug worth seeing immediately, not
+smoothing away.
+
+---
+
+## Budget reporting
+
+**Categories with no budget row are untracked per-category, but their spending
+still counts against the overall total.** The report lists them separately
+under `unbudgeted` so the per-category view stays honest about what was
+actually measured, while the monthly total remains a true reflection of what
+was spent.
+
+**The whole per-category breakdown is one query, driven off `categories`
+rather than `budgets`.** Starting from budgets would require a second lookup
+for spending in categories that have no limit; starting from categories gets
+both in one pass, with a null limit marking the unbudgeted ones.
+
+**The transaction filters live in the JOIN's ON clause, not a WHERE.** This is
+the trap in the whole calculation. A `LEFT JOIN` invents a null row for
+categories with no matching transactions; a `WHERE` clause on those columns
+then discards those invented rows, silently converting the outer join to an
+inner one. The visible symptom is categories with zero spending vanishing from
+the report entirely — no error, just a missing line.
+
+**Spend is read from `BUDGETED_TYPES`, never a hard-coded `"expense"`**, so
+refunds are always included.
+
+**Uncategorised spending gets its own total.** The category-driven query
+structurally cannot see transactions with a null `category_id`, so they are
+summed separately. Leaving them out would make the report disagree with the
+ledger.
 
 ---
 

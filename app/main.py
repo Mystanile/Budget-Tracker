@@ -5,7 +5,15 @@ from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from app.routers import accounts, budgets, categories, goals, transactions
+from app.routers import (
+    accounts,
+    budgets,
+    categories,
+    goals,
+    reports,
+    transactions,
+    transfers,
+)
 
 BASE_DIR = Path(__file__).resolve().parent
 
@@ -13,7 +21,7 @@ app = FastAPI(title="Budget Tracker")
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 templates = Jinja2Templates(directory=BASE_DIR / "templates")
 
-for module in (accounts, categories, transactions, budgets, goals):
+for module in (accounts, categories, transactions, transfers, budgets, goals, reports):
     app.include_router(module.router)
 
 

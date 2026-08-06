@@ -17,12 +17,12 @@ AccountType = Literal["chequing", "savings", "investment", "credit_card"]
 CategoryKind = Literal["expense", "income"]
 
 # Every type a transaction can have when read back.
-TransactionType = Literal["income", "expense", "transfer", "adjustment"]
+TransactionType = Literal["income", "expense", "refund", "transfer", "adjustment"]
 
 # What this API accepts directly. Transfers are excluded on purpose: one is two
 # rows that must be written together, so it needs its own endpoint rather than
 # a generic create that could leave half a transfer behind.
-WritableTransactionType = Literal["income", "expense", "adjustment"]
+WritableTransactionType = Literal["income", "expense", "refund", "adjustment"]
 
 
 class ORMModel(BaseModel):
@@ -152,7 +152,12 @@ class TransactionCreate(BaseModel):
     """A single transaction that is not part of a transfer.
 
     Amounts are signed, matching how they are stored: expenses negative,
-    income positive. Adjustments may go either way.
+    income and refunds positive. Adjustments may go either way.
+
+    A refund is money coming back from a purchase — returning something to a
+    shop. It reduces the spend recorded against its category rather than
+    counting as income, so it should carry the same category the original
+    expense did.
     """
 
     account_id: int
@@ -171,6 +176,8 @@ class TransactionCreate(BaseModel):
             raise ValueError("an expense must be negative (money leaving)")
         if self.type == "income" and self.amount_cents < 0:
             raise ValueError("income must be positive (money arriving)")
+        if self.type == "refund" and self.amount_cents < 0:
+            raise ValueError("a refund must be positive (money coming back)")
         if self.type == "adjustment" and self.category_id is not None:
             raise ValueError("adjustments are not spending, so they take no category")
         return self
@@ -217,3 +224,130 @@ class TransactionList(BaseModel):
     limit: int
     offset: int
     items: list[TransactionRead]
+
+
+# --------------------------------------------------------------------------
+# Transfers
+# --------------------------------------------------------------------------
+
+
+class TransferCreate(BaseModel):
+    """Money moving between two of your own accounts.
+
+    The amount is positive; the signs of the two stored legs are derived. That
+    keeps the direction expressed once, by which account is source and which is
+    destination, rather than twice.
+    """
+
+    from_account_id: int
+    to_account_id: int
+    amount_cents: int = Field(gt=0, description="Positive. Both legs' signs are derived.")
+    occurred_on: date
+    description: str | None = Field(default=None, max_length=200)
+    goal_id: int | None = Field(
+        default=None,
+        description="Tags the arriving leg, counting this transfer toward a savings goal.",
+    )
+
+    @model_validator(mode="after")
+    def accounts_must_differ(self) -> "TransferCreate":
+        if self.from_account_id == self.to_account_id:
+            raise ValueError("a transfer must move money between two different accounts")
+        return self
+
+
+class TransferRead(BaseModel):
+    """A transfer as the single event it is, rather than the two rows it is stored as."""
+
+    transfer_group_id: str
+    from_account_id: int
+    from_account_name: str | None
+    to_account_id: int
+    to_account_name: str | None
+    amount_cents: int
+    occurred_on: date
+    description: str | None
+    goal_id: int | None
+    goal_name: str | None
+    created_at: datetime
+
+
+class TransferList(BaseModel):
+    total: int
+    limit: int
+    offset: int
+    items: list[TransferRead]
+
+
+# --------------------------------------------------------------------------
+# Reports
+# --------------------------------------------------------------------------
+
+
+class CategoryBudgetLine(BaseModel):
+    """One category's spending against its limit for a month."""
+
+    category_id: int
+    category_name: str
+    limit_cents: int
+    spent_cents: int
+    remaining_cents: int
+    is_over: bool
+    percent_used: float | None = Field(
+        default=None,
+        description="Null when the limit is zero, where a percentage has no meaning.",
+    )
+
+
+class UnbudgetedSpendLine(BaseModel):
+    """A category that was spent in but had no limit set for the month."""
+
+    category_id: int
+    category_name: str
+    spent_cents: int
+
+
+class GoalProgress(BaseModel):
+    """How far along a savings goal is.
+
+    `contributed_cents` counts only transactions tagged with this goal.
+    `account_balance_cents` is the linked account's actual balance, shown for
+    contrast — one account can fund several goals, so the two numbers are
+    meant to differ.
+    """
+
+    goal_id: int
+    name: str
+    target_cents: int
+    target_date: date | None
+    is_active: bool
+
+    contributed_cents: int
+    remaining_cents: int = Field(description="Negative once the target is passed.")
+    percent_complete: float = Field(description="Uncapped — reads past 100 on an overshoot.")
+    is_complete: bool
+
+    account_id: int | None
+    account_name: str | None
+    account_balance_cents: int | None
+
+    days_remaining: int | None = Field(
+        default=None,
+        description="Null when no target date is set. Negative once it has passed.",
+    )
+
+
+class MonthlyBudgetReport(BaseModel):
+    year: int
+    month: int
+
+    categories: list[CategoryBudgetLine]
+    unbudgeted: list[UnbudgetedSpendLine]
+    uncategorised_spent_cents: int
+
+    total_limit_cents: int
+    budgeted_spent_cents: int
+    unbudgeted_spent_cents: int
+    total_spent_cents: int
+    total_remaining_cents: int
+    is_over: bool

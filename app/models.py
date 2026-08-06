@@ -31,11 +31,18 @@ ACCOUNT_TYPES = ("chequing", "savings", "investment", "credit_card")
 # can never contradict each other.
 LIABILITY_TYPES = frozenset({"credit_card"})
 
-TRANSACTION_TYPES = ("income", "expense", "transfer", "adjustment")
+TRANSACTION_TYPES = ("income", "expense", "refund", "transfer", "adjustment")
 
-# Types that count as spending against a budget. Transfers move money between
-# your own accounts and adjustments reconcile a balance — neither is spending.
-BUDGETED_TYPES = frozenset({"expense"})
+# Types that count toward a budget. Transfers move money between your own
+# accounts and adjustments reconcile a balance — neither is spending.
+#
+# A refund is money returning from a purchase, so it reduces spend rather than
+# counting as income. Every query that measures spending must use this set, not
+# a hard-coded "expense" — missing the refunds would silently overstate it.
+BUDGETED_TYPES = frozenset({"expense", "refund"})
+
+# Types that may carry a category at all.
+CATEGORISED_TYPES = frozenset({"income", "expense", "refund"})
 
 
 class Account(Base):
@@ -137,13 +144,13 @@ class Transaction(Base):
     __tablename__ = "transactions"
     __table_args__ = (
         CheckConstraint(
-            "type IN ('income', 'expense', 'transfer', 'adjustment')",
+            "type IN ('income', 'expense', 'refund', 'transfer', 'adjustment')",
             name="ck_transactions_type",
         ),
         CheckConstraint("amount_cents != 0", name="ck_transactions_amount_non_zero"),
         CheckConstraint(
             "(type = 'expense' AND amount_cents < 0)"
-            " OR (type = 'income' AND amount_cents > 0)"
+            " OR (type IN ('income', 'refund') AND amount_cents > 0)"
             " OR type IN ('transfer', 'adjustment')",
             name="ck_transactions_amount_sign",
         ),
@@ -153,7 +160,7 @@ class Transaction(Base):
             name="ck_transactions_transfer_group",
         ),
         CheckConstraint(
-            "type IN ('income', 'expense') OR category_id IS NULL",
+            "type IN ('income', 'expense', 'refund') OR category_id IS NULL",
             name="ck_transactions_category_applies",
         ),
         # These must be declared here as well as in the migration. Without

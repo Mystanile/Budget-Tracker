@@ -26,7 +26,9 @@ router = APIRouter(prefix="/api/transactions", tags=["Transactions"])
 
 TRANSFER_LEG_MESSAGE = (
     "This transaction is one leg of a transfer. Editing or deleting a single "
-    "leg would leave the other stranded — use the transfer endpoint instead."
+    "leg would leave the other stranded. Use DELETE /api/transfers/"
+    "{transfer_group_id} to remove the whole transfer, then create a "
+    "replacement — transfers are not editable in place."
 )
 
 
