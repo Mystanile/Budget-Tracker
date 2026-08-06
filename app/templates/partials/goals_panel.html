@@ -1,0 +1,74 @@
+<div class="card"
+     id="panel-goals"
+     hx-get="/partials/goals"
+     hx-trigger="ledger-changed from:body"
+     hx-swap="outerHTML">
+
+  <div class="card__head">
+    <h2>Savings goals</h2>
+    <span class="muted">{{ goals | length }}</span>
+  </div>
+
+  <div class="card__body" style="gap:var(--s-4)">
+    {% for goal in goals %}
+      <div class="goal">
+        <div class="goal__head">
+          <span class="goal__name">
+            {{ goal.name }}
+            {% if goal.is_complete %}<span class="badge badge--done">reached</span>{% endif %}
+            {% if not goal.is_active %}<span class="badge">archived</span>{% endif %}
+          </span>
+          <span class="num {% if goal.is_complete %}money--positive{% endif %}"
+                style="font-weight:650">{{ goal.percent_complete | percent }}</span>
+        </div>
+
+        {# The bar caps at 100 so it cannot overflow; the number above reports
+           the real figure, which is why overshooting reads as 130% rather
+           than a suspiciously tidy 100%. #}
+        <span class="meter">
+          <span style="width: {{ goal.percent_complete | bar_width }}%"></span>
+        </span>
+
+        <div class="goal__meta">
+          <span class="num">
+            <b>{{ goal.contributed_cents | money }}</b> of {{ goal.target_cents | money }}
+          </span>
+
+          <span class="muted num">
+            {% if goal.remaining_cents > 0 %}
+              {{ goal.remaining_cents | money }} to go
+            {% else %}
+              {{ (-goal.remaining_cents) | money }} past target
+            {% endif %}
+
+            {% if goal.target_date %}
+              · by {{ goal.target_date.strftime('%d %b %Y') }}
+              {% if goal.days_remaining is not none %}
+                {% if goal.days_remaining >= 0 %}
+                  ({{ goal.days_remaining }} days)
+                {% else %}
+                  <span class="money--negative">({{ -goal.days_remaining }} days ago)</span>
+                {% endif %}
+              {% endif %}
+            {% endif %}
+          </span>
+        </div>
+
+        {% if goal.account_name %}
+          {# Progress counts only tagged transactions, never this balance. One
+             account can fund several goals, so the two numbers are meant to
+             differ — showing both keeps that honest rather than confusing. #}
+          <div class="goal__account">
+            Funded from <b>{{ goal.account_name }}</b>, which holds
+            <b class="num">{{ goal.account_balance_cents | money }}</b>
+          </div>
+        {% endif %}
+      </div>
+    {% else %}
+      <p class="muted" style="margin:0">
+        No goals yet. A goal is a target amount; progress comes from
+        transactions tagged with it.
+      </p>
+    {% endfor %}
+  </div>
+</div>

@@ -1,0 +1,48 @@
+<div class="card"
+     id="panel-flow"
+     hx-get="/partials/flow?year={{ period.year }}&month={{ period.month }}"
+     hx-trigger="ledger-changed from:body"
+     hx-swap="outerHTML">
+
+  <div class="card__head">
+    <h2>Where the money went · {{ period.strftime('%B %Y') }}</h2>
+    <span class="muted num">
+      {{ flow.total_income_cents | money }} in · {{ flow.total_spend_cents | money }} out
+    </span>
+  </div>
+
+  <div class="card__body">
+    {# The chart fetches its own data; nothing else on the page knows it is
+       here. data-src carries the month so a swap redraws the right one. #}
+    <div class="chart chart--flow"
+         data-chart="flow"
+         data-src="/api/reports/flow?year={{ period.year }}&month={{ period.month }}"
+         role="img"
+         aria-label="Flow of income into spending categories for {{ period.strftime('%B %Y') }}">
+    </div>
+
+    {# A chart is not readable by everyone or in every context, so the same
+       numbers are always available as text. #}
+    <details class="chart__table">
+      <summary>Show these numbers as a table</summary>
+      <div class="scroll-x">
+        <table class="data">
+          <thead>
+            <tr><th>From</th><th>To</th><th style="text-align:right">Amount</th></tr>
+          </thead>
+          <tbody>
+            {% for link in flow.links %}
+              <tr>
+                <td>{{ link.source }}</td>
+                <td>{{ link.target }}</td>
+                <td class="amt num">{{ link.value | money }}</td>
+              </tr>
+            {% else %}
+              <tr><td colspan="3" class="muted">Nothing recorded this month.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </details>
+  </div>
+</div>

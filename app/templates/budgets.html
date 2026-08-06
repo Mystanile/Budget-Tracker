@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+
+{% block title %}Budgets · Budget Tracker{% endblock %}
+
+{% block toolbar_actions %}
+  <span class="muted num" style="margin-right:8px">{{ period.strftime('%B %Y') }}</span>
+  <button class="btn"
+          hx-get="/forms/budgets?year={{ period.year }}&month={{ period.month }}"
+          hx-target="#modal">Set limits</button>
+{% endblock %}
+
+
+{% block content %}
+  {% include "partials/budget_panel.html" %}
+{% endblock %}

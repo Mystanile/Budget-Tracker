@@ -1,0 +1,139 @@
+{# request.url.query carries whatever filters and page are active, so a refresh
+   lands on the same view rather than resetting to the top of an unfiltered
+   list. #}
+<div class="card"
+     id="panel-transactions"
+     hx-get="/partials/transactions?{{ request.url.query }}"
+     hx-trigger="ledger-changed from:body"
+     hx-swap="outerHTML">
+
+  <div class="card__head">
+    <h2>Transactions</h2>
+    <span class="muted num">{{ total }} total{% if any_filter %} matching{% endif %}</span>
+  </div>
+
+  {# Filters are a plain GET form: submitting reloads the page with the values
+     in the query string, so any filtered view is a shareable, bookmarkable
+     URL. That is worth more than it costs, and it needs no JavaScript. #}
+  <form class="filters" method="get" action="/transactions">
+    <select class="input" name="account_id" aria-label="Account">
+      <option value="">All accounts</option>
+      {% for account in accounts %}
+        <option value="{{ account.account_id }}"
+          {% if filters.account_id == account.account_id %}selected{% endif %}>
+          {{ account.name }}
+        </option>
+      {% endfor %}
+    </select>
+
+    <select class="input" name="category_id" aria-label="Category">
+      <option value="">All categories</option>
+      {% for category in categories %}
+        <option value="{{ category.id }}"
+          {% if filters.category_id == category.id %}selected{% endif %}>
+          {{ category.name }}
+        </option>
+      {% endfor %}
+    </select>
+
+    <select class="input" name="type" aria-label="Type">
+      <option value="">All types</option>
+      {% for option in ['income', 'expense', 'refund', 'transfer', 'adjustment'] %}
+        <option value="{{ option }}" {% if filters.type == option %}selected{% endif %}>
+          {{ option | title }}
+        </option>
+      {% endfor %}
+    </select>
+
+    <input class="input" type="date" name="date_from" aria-label="From"
+           value="{{ filters.date_from or '' }}">
+    <input class="input" type="date" name="date_to" aria-label="To"
+           value="{{ filters.date_to or '' }}">
+
+    <button class="btn" type="submit">Apply</button>
+    {% if any_filter %}
+      <a class="btn btn--quiet" href="/transactions">Clear</a>
+    {% endif %}
+  </form>
+
+  <div class="scroll-x">
+    <table class="data">
+      <thead>
+        <tr>
+          <th style="width:82px">Date</th>
+          <th>Description</th>
+          <th style="width:92px">Type</th>
+          <th style="width:120px">Category</th>
+          <th style="width:120px">Account</th>
+          <th style="width:120px;text-align:right">Amount</th>
+          <th style="width:34px"></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for tx in items %}
+          <tr>
+            <td class="num">{{ tx.occurred_on.strftime('%d %b %Y') }}</td>
+            <td>
+              {{ tx.description or '—' }}
+              {% if tx.goal_name %}
+                <span class="badge badge--goal">{{ tx.goal_name }}</span>
+              {% endif %}
+            </td>
+            <td><span class="badge badge--{{ tx.type }}">{{ tx.type }}</span></td>
+            <td class="muted">{{ tx.category_name or '—' }}</td>
+            <td class="muted">{{ tx.account_name }}</td>
+            <td class="amt num {% if tx.amount_cents < 0 %}money--negative{% else %}money--positive{% endif %}">
+              {{ tx.amount_cents | money }}
+            </td>
+            <td style="text-align:right">
+              {# hx-swap="none" because the row is not what updates — the whole
+                 panel re-fetches when the delete emits ledger-changed. #}
+              <button class="row-delete"
+                      hx-post="{% if tx.transfer_group_id %}/forms/transfer/{{ tx.transfer_group_id }}/delete{% else %}/forms/transaction/{{ tx.id }}/delete{% endif %}"
+                      hx-swap="none"
+                      hx-confirm="{% if tx.transfer_group_id %}Delete this transfer? Both sides of it go.{% else %}Delete this transaction?{% endif %}"
+                      aria-label="Delete">&times;</button>
+            </td>
+          </tr>
+        {% else %}
+          <tr>
+            <td colspan="7" class="muted" style="padding:24px;text-align:center">
+              {% if any_filter %}
+                Nothing matches those filters.
+              {% else %}
+                No transactions yet.
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if total > limit %}
+    {# The path is pinned to /transactions rather than taken from request.url:
+       this template also renders from /partials/transactions, and inheriting
+       that path would send the pager links at a bare fragment. The query
+       string still comes from the request, so filters survive paging. #}
+    {% set page_url = request.url.replace(path='/transactions') %}
+    <div class="pager">
+      {% if offset > 0 %}
+        <a class="btn btn--quiet"
+           href="{{ page_url.include_query_params(offset=[offset - limit, 0] | max) }}">Previous</a>
+      {% else %}
+        <span class="btn btn--quiet" aria-disabled="true" style="opacity:.4">Previous</span>
+      {% endif %}
+
+      <span class="muted num">
+        {{ offset + 1 }}–{{ [offset + limit, total] | min }} of {{ total }}
+      </span>
+
+      {% if offset + limit < total %}
+        <a class="btn btn--quiet"
+           href="{{ page_url.include_query_params(offset=offset + limit) }}">Next</a>
+      {% else %}
+        <span class="btn btn--quiet" aria-disabled="true" style="opacity:.4">Next</span>
+      {% endif %}
+    </div>
+  {% endif %}
+</div>

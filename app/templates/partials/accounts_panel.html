@@ -1,0 +1,78 @@
+<div id="panel-accounts"
+     hx-get="/partials/accounts"
+     hx-trigger="ledger-changed from:body"
+     hx-swap="outerHTML"
+     style="display:flex;flex-direction:column;gap:var(--s-3)">
+
+  <section class="grid-4">
+    <div class="stat stat--accent">
+      <span class="stat__label">Net worth</span>
+      <span class="stat__value num">{{ worth.net_worth_cents | money }}</span>
+      <span class="stat__note">assets minus what you owe</span>
+    </div>
+    <div class="stat">
+      <span class="stat__label">Assets</span>
+      <span class="stat__value num money--positive">{{ worth.assets_cents | money }}</span>
+      <span class="stat__note">chequing, savings, investments</span>
+    </div>
+    <div class="stat">
+      <span class="stat__label">Owed</span>
+      <span class="stat__value num money--negative">{{ worth.liabilities_cents | money }}</span>
+      <span class="stat__note">credit cards</span>
+    </div>
+    <div class="stat">
+      <span class="stat__label">Accounts</span>
+      <span class="stat__value num">{{ worth.account_count }}</span>
+      <span class="stat__note">all currencies in CAD</span>
+    </div>
+  </section>
+
+  <div class="card">
+    <div class="card__head">
+      <h2>Accounts</h2>
+      <span class="muted">balances are the sum of every transaction</span>
+    </div>
+
+    <div class="scroll-x">
+      <table class="data">
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th style="width:130px">Type</th>
+            <th style="width:110px">Class</th>
+            <th style="width:140px;text-align:right">Balance</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for account in accounts %}
+            <tr>
+              <td style="color:var(--text-1);font-weight:550">{{ account.name }}</td>
+              <td class="muted">{{ account.type | replace('_', ' ') | title }}</td>
+              <td>
+                {% if account.is_liability %}
+                  <span class="badge badge--liability">liability</span>
+                {% else %}
+                  <span class="badge badge--asset">asset</span>
+                {% endif %}
+              </td>
+              {# A liability's balance is stored negative, which is what makes
+                 net worth a plain sum. Here it reads as what is owed. #}
+              <td class="amt num {% if account.balance_cents < 0 %}money--negative{% endif %}">
+                {{ account.balance_cents | money }}
+                {% if account.is_liability and account.balance_cents < 0 %}
+                  <span class="muted" style="font-weight:400"> owed</span>
+                {% endif %}
+              </td>
+            </tr>
+          {% else %}
+            <tr>
+              <td colspan="4" class="muted" style="padding:24px;text-align:center">
+                No accounts yet.
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>

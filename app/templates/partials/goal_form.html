@@ -1,0 +1,68 @@
+<div class="modal__scrim" onclick="this.parentElement.innerHTML = ''"></div>
+
+<div class="modal" role="dialog" aria-modal="true" aria-label="Add goal">
+  <div class="modal__head">
+    <span>Add savings goal</span>
+    <button type="button" class="modal__close"
+            onclick="this.closest('.modal').parentElement.innerHTML = ''"
+            aria-label="Close">&times;</button>
+  </div>
+
+  <form hx-post="/forms/goal" hx-target="#modal" hx-swap="innerHTML" class="modal__body">
+
+    <div class="field">
+      <span class="field__label">Name</span>
+      <div>
+        <input class="input {% if errors.name %}is-invalid{% endif %}" type="text" name="name"
+               maxlength="100" value="{{ values.name or '' }}" autofocus>
+        {% if errors.name %}<p class="form-error">{{ errors.name }}</p>{% endif %}
+      </div>
+    </div>
+
+    <div class="field">
+      <span class="field__label">Target</span>
+      <div>
+        <input class="input {% if errors.target or errors.target_cents %}is-invalid{% endif %}"
+               type="text" name="target" inputmode="decimal" placeholder="0.00"
+               value="{{ values.target or '' }}">
+        {% if errors.target %}<p class="form-error">{{ errors.target }}</p>{% endif %}
+        {% if errors.target_cents %}<p class="form-error">{{ errors.target_cents }}</p>{% endif %}
+      </div>
+    </div>
+
+    <div class="field">
+      <span class="field__label">By</span>
+      <div>
+        <input class="input {% if errors.target_date %}is-invalid{% endif %}"
+               type="date" name="target_date" value="{{ values.target_date or '' }}">
+        {% if errors.target_date %}<p class="form-error">{{ errors.target_date }}</p>{% endif %}
+        <p class="field__hint">Optional.</p>
+      </div>
+    </div>
+
+    <div class="field">
+      <span class="field__label">Account</span>
+      <div>
+        <select class="input" name="account_id">
+          <option value="">None</option>
+          {% for account in accounts %}
+            <option value="{{ account.account_id }}"
+              {% if values.account_id == account.account_id %}selected{% endif %}>
+              {{ account.name }}
+            </option>
+          {% endfor %}
+        </select>
+        <p class="field__hint">
+          For context only. Progress counts transactions tagged with this goal,
+          never the account's balance — one account can fund several goals.
+        </p>
+      </div>
+    </div>
+
+    <div class="modal__actions">
+      <button type="button" class="btn btn--quiet"
+              onclick="this.closest('.modal').parentElement.innerHTML = ''">Cancel</button>
+      <button type="submit" class="btn">Create</button>
+    </div>
+  </form>
+</div>

@@ -4,13 +4,59 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Budget Tracker{% endblock %}</title>
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
+
+  {# Runs before paint, deliberately not deferred: reading the saved theme
+     later would flash the wrong one on every page load. #}
+  <script>
+    (function () {
+      var saved = localStorage.getItem("theme");
+      if (saved === "light" || saved === "dark") {
+        document.documentElement.setAttribute("data-theme", saved);
+      }
+    })();
+  </script>
+
+  {# Pico.css was removed here: the Figma-derived system in app.css sets its
+     own surfaces, type scale and controls, and a classless framework
+     underneath fights every one of them. #}
   <link rel="stylesheet" href="{{ url_for('static', path='css/app.css') }}">
-  <script src="https://unpkg.com/htmx.org@2"></script>
+
+  <script src="https://unpkg.com/htmx.org@2" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js" defer></script>
+  <script src="{{ url_for('static', path='js/charts.js') }}" defer></script>
+  <script src="{{ url_for('static', path='js/theme.js') }}" defer></script>
 </head>
 <body>
-  <main class="container">
+
+  <header class="toolbar">
+    <a class="toolbar__logo" href="/" aria-label="Budget Tracker home">B</a>
+
+    <nav class="toolbar__nav">
+      {% for tab, label, href in [
+        ('overview', 'Overview', '/'),
+        ('transactions', 'Transactions', '/transactions'),
+        ('budgets', 'Budgets', '/budgets'),
+        ('goals', 'Goals', '/goals'),
+        ('accounts', 'Accounts', '/accounts'),
+      ] %}
+        <a class="tab" href="{{ href }}"
+           {% if active_tab == tab %}aria-current="page"{% endif %}>{{ label }}</a>
+      {% endfor %}
+    </nav>
+
+    <span class="toolbar__spacer"></span>
+
+    {% block toolbar_actions %}{% endblock %}
+
+    <button class="btn btn--quiet btn--icon" data-theme-toggle type="button">Auto</button>
+  </header>
+
+  <main class="canvas">
     {% block content %}{% endblock %}
   </main>
+
+  {# Dialogs are fetched into here. Empty means nothing is open. #}
+  <div id="modal" class="modal-root"></div>
+
 </body>
 </html>

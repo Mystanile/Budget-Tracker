@@ -1,0 +1,41 @@
+<div class="card"
+     id="panel-networth"
+     hx-get="/partials/net-worth"
+     hx-trigger="ledger-changed from:body"
+     hx-swap="outerHTML">
+
+  <div class="card__head">
+    <h2>Net worth</h2>
+    <span class="muted">last {{ history.points | length }} months</span>
+  </div>
+
+  <div class="card__body">
+    <div class="chart chart--line"
+         data-chart="net-worth"
+         data-src="/api/reports/net-worth-history?months=12"
+         role="img"
+         aria-label="Net worth at the end of each of the last 12 months">
+    </div>
+
+    <details class="chart__table">
+      <summary>Show these numbers as a table</summary>
+      <div class="scroll-x">
+        <table class="data">
+          <thead>
+            <tr><th>Month</th><th style="text-align:right">Net worth</th></tr>
+          </thead>
+          <tbody>
+            {% for point in history.points %}
+              <tr>
+                <td>{{ point.label }}</td>
+                <td class="amt num">{{ point.net_worth_cents | money }}</td>
+              </tr>
+            {% else %}
+              <tr><td colspan="2" class="muted">No history yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </details>
+  </div>
+</div>

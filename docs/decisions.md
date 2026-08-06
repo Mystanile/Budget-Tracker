@@ -27,8 +27,12 @@ packaging as a standalone desktop app.
 ## Money and balances
 
 **Money is stored as integer cents.** Never floats. `12.34` is stored as `1234`.
-Floating point cannot represent most decimal fractions exactly, and rounding
-error in a tool whose entire purpose is arithmetic accuracy is disqualifying.
+
+How badly float fails here is worth stating precisely, because the usual
+hand-wave understates it: `int(float("0.29") * 100)` is **28**, not 29. Across
+the first 200,000 cent values, **9,174 of them** — about one in twenty-two —
+convert to the wrong number that way. Frequent enough to corrupt a ledger,
+scattered enough that hand-picked test cases miss it.
 
 **Every transaction carries a signed `amount`, and an account's balance is
 always `SUM(amount)` for that account.** Expenses are negative, income positive,
@@ -198,6 +202,161 @@ able to erase them.
 **Deferred: allocation template tables.** The income-splitting template is in
 v1 scope but has no tables yet. Adding new tables later is purely additive and
 costs nothing, so there is no reason to design them before building the feature.
+
+---
+
+## Interface
+
+**The home screen is a dashboard**, not a ledger — net worth, budget meters,
+goal progress, money flow, and recent activity on one page. Logging happens
+through a quick-add dialog reachable from anywhere rather than an always-present
+form.
+
+The trade-off accepted: logging costs one extra interaction compared with an
+inline entry row, and this page consumes nearly every Phase 2 endpoint at once.
+It is built in the order that earns something usable earliest — stat row and
+recent transactions, then budget meters, then goals, then the flow chart.
+
+**The visual system follows Figma.** Neutral grey canvas with floating panels,
+dense 11–12px type, tight radii (5–6px controls, 10–12px panels), and a single
+blue accent (`#0D99FF`) carrying every emphasis. Green and red are reserved
+strictly for under and over budget — never decoration.
+
+**Dark mode re-picks each step rather than inverting the light palette**, so the
+accent stays legible on a dark panel.
+
+Figma itself uses Inter. Bundling it is a later decision; the system UI font is
+close in spirit on both Windows and macOS.
+
+---
+
+## Charts
+
+**Chart colours are a separate set from the UI accents**, and both modes were
+run through a colourblind-separation validator rather than eyeballed. Light
+(`#14AE5C` / `#0D99FF` / `#F24822`) passes all checks with a contrast warning,
+which is permitted only because every mark is directly labelled and a data
+table sits under each chart. Dark had to be **re-stepped**, not reused — the
+light values sit above the lightness band a dark surface needs — giving
+`#189E60` / `#2782CC` / `#C94A38`.
+
+**Colour encodes direction, not category.** Green is money arriving, blue is
+money leaving, red is a category past its limit. Seven categorical hues would
+have fought the single-accent design and pushed adjacent pairs below the
+separation floor; identity comes from the node labels instead, which a Sankey
+always shows.
+
+**The flow diagram balances at the hub.** Income rarely equals spending, so the
+difference becomes its own node — surplus reads as "Unspent", overspend as
+"From savings". Without it the two sides would silently disagree.
+
+**Nodes carry a `side` field so labels hang outward.** ECharts places node
+labels to the right by default, which puts the right-hand column's labels past
+the edge of the canvas where they are clipped — with no error, just unnamed
+nodes. Since the palette relies on those labels for identity, losing them
+breaks the chart's readability entirely.
+
+**Charts read their colours from CSS custom properties** rather than hard-coded
+values, so light and dark are defined once in the stylesheet instead of twice
+in two languages. A theme change disposes and rebuilds them, because the
+colours cannot be tinted after the fact.
+
+**Every chart ships with a data table** in a `<details>` beneath it, and an
+`aria-label` describing what it shows.
+
+---
+
+## State management
+
+**Panels subscribe; writers announce.** A write emits a single
+`ledger-changed` event via an `HX-Trigger` header. Every panel carries
+`hx-trigger="ledger-changed from:body"` and re-fetches itself from
+`/partials/…` when it hears one.
+
+The alternative was out-of-band swaps, where the form response returns updated
+markup for each affected panel. That is one request instead of several, but it
+requires the form handler to know which panels exist on which page. Adding a
+panel would then mean editing every writer that could affect it — and
+forgetting one produces a stale number rather than an error. Under the event
+model, `_saved()` in `app/routers/forms.py` knows nothing about the UI at all.
+
+**One event, not several.** Granular events (`transaction-changed`,
+`budget-changed`) would let panels subscribe more precisely, at the risk of
+missing a dependency and quietly showing stale data. Refreshing a few extra
+panels locally costs nothing; being wrong costs trust in the numbers.
+
+**Panels re-declare their own `hx-*` attributes.** They swap with `outerHTML`,
+which replaces the element itself — so a fragment that omitted them would
+refresh exactly once and then go inert, with no error. Page and panel render
+the *same* template, so this holds automatically.
+
+**Context assembly lives in `app/views.py`**, shared by the page routes and the
+panel routes. Duplicating it would let the two drift, and a panel would start
+showing different numbers after a refresh than it did on load.
+
+**A failed write emits no event.** It returns the re-rendered form instead, so
+nothing refreshes and the dialog stays open with what was typed.
+
+---
+
+## Testing
+
+**Tests never touch the development database.** Each run builds a throwaway
+SQLite file in a temp directory, and one test asserts that fact about the
+harness itself — if it ever fails, a test run is writing to real records.
+
+**The test schema comes from the migrations, not `create_all`.** Building it
+from the models would exercise a schema nothing in production produces, and
+would stop testing the migrations, which are the thing that has to work on
+another machine.
+
+**Isolation is by emptying the tables between tests**, not by wrapping each in
+a transaction that gets rolled back. The neater approach needs SAVEPOINTs, and
+pysqlite's implicit transaction handling means those do not nest the way they
+do elsewhere — code under test calls `commit()` and the data survives anyway.
+Seven `DELETE`s are unglamorous and obviously correct.
+
+**`migrations/env.py` only defaults the database URL.** It previously imported
+the application's engine unconditionally, which made it impossible to point
+migrations anywhere else. A caller-supplied URL now wins, which is what lets
+the suite build its own database.
+
+---
+
+## Forms
+
+**Typed amounts are parsed with `Decimal`, never `float`** — see the figures
+under *Money and balances* for how often the naive conversion is wrong. All
+parsing goes through `app/money.py`, which also rejects `NaN`, `Infinity`,
+more than two decimal places, and amounts large enough to overflow SQLite's
+64-bit integer.
+
+**Forms take a positive amount and derive the sign from the type.** Asking
+someone to type "-82.40" for an expense invites mistakes when the sign is
+already implied by the type they picked. Storage stays signed; the derivation
+happens once, at the edge. Adjustments are the exception — they can go either
+way, so they carry an explicit direction control.
+
+**Validation failures re-render the form with the submitted values intact.**
+Losing a half-filled form to a mistyped amount is the fastest way to make a
+tool unpleasant enough to abandon.
+
+**Changing the transaction type asks the server to redraw the form.** A
+transfer needs two account pickers, an adjustment needs a direction, and only
+some types take a category. Keeping those rules in the template means one
+definition rather than a duplicate set in JavaScript, at the cost of one
+request nobody notices.
+
+**On success the response sends `HX-Redirect` and the page reloads.** This is
+deliberately the simplest correct thing. Whether these should be partial
+updates instead is a real architectural question, and it is Task 20's.
+
+**An account's opening balance is created as an `adjustment` transaction**, not
+written to a column — the same rule as everywhere else, so a balance is always
+the sum of its transactions.
+
+**A blank budget limit deletes the row rather than storing zero**, preserving
+the distinction between "untracked this month" and "you may spend nothing".
 
 ---
 

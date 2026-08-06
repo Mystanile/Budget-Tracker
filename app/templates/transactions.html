@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+
+{% block title %}Transactions · Budget Tracker{% endblock %}
+
+{% block toolbar_actions %}
+  <button class="btn btn--quiet" hx-get="/forms/category" hx-target="#modal">New category</button>
+  <button class="btn" hx-get="/forms/transaction" hx-target="#modal">Add</button>
+{% endblock %}
+
+
+{% block content %}
+  {% include "partials/transactions_panel.html" %}
+{% endblock %}

@@ -1,0 +1,61 @@
+<div class="modal__scrim" onclick="this.parentElement.innerHTML = ''"></div>
+
+<div class="modal" role="dialog" aria-modal="true" aria-label="Add account">
+  <div class="modal__head">
+    <span>Add account</span>
+    <button type="button" class="modal__close"
+            onclick="this.closest('.modal').parentElement.innerHTML = ''"
+            aria-label="Close">&times;</button>
+  </div>
+
+  <form hx-post="/forms/account" hx-target="#modal" hx-swap="innerHTML" class="modal__body">
+
+    <div class="field">
+      <span class="field__label">Name</span>
+      <div>
+        <input class="input {% if errors.name %}is-invalid{% endif %}" type="text" name="name"
+               maxlength="100" value="{{ values.name or '' }}" autofocus>
+        {% if errors.name %}<p class="form-error">{{ errors.name }}</p>{% endif %}
+      </div>
+    </div>
+
+    <div class="field">
+      <span class="field__label">Type</span>
+      <div>
+        <select class="input {% if errors.type %}is-invalid{% endif %}" name="type">
+          <option value="">Choose…</option>
+          {% for option, label in [
+            ('chequing', 'Chequing'), ('savings', 'Savings'),
+            ('investment', 'Investment'), ('credit_card', 'Credit card'),
+          ] %}
+            <option value="{{ option }}" {% if values.type == option %}selected{% endif %}>
+              {{ label }}
+            </option>
+          {% endfor %}
+        </select>
+        {% if errors.type %}<p class="form-error">{{ errors.type }}</p>{% endif %}
+      </div>
+    </div>
+
+    <div class="field">
+      <span class="field__label">Balance</span>
+      <div>
+        <input class="input {% if errors.opening_balance %}is-invalid{% endif %}"
+               type="text" name="opening_balance" inputmode="decimal" placeholder="0.00"
+               value="{{ values.opening_balance or '' }}">
+        {% if errors.opening_balance %}<p class="form-error">{{ errors.opening_balance }}</p>{% endif %}
+        <p class="field__hint">
+          Optional. Recorded as an adjustment dated today, not stored on the
+          account — a balance is always the sum of its transactions. For a
+          credit card, enter what you owe.
+        </p>
+      </div>
+    </div>
+
+    <div class="modal__actions">
+      <button type="button" class="btn btn--quiet"
+              onclick="this.closest('.modal').parentElement.innerHTML = ''">Cancel</button>
+      <button type="submit" class="btn">Create</button>
+    </div>
+  </form>
+</div>

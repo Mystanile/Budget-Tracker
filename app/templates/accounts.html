@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+
+{% block title %}Accounts · Budget Tracker{% endblock %}
+
+{% block toolbar_actions %}
+  <button class="btn" hx-get="/forms/account" hx-target="#modal">New account</button>
+{% endblock %}
+
+
+{% block content %}
+  {% include "partials/accounts_panel.html" %}
+{% endblock %}

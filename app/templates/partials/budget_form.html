@@ -1,0 +1,45 @@
+<div class="modal__scrim" onclick="this.parentElement.innerHTML = ''"></div>
+
+<div class="modal modal--wide" role="dialog" aria-modal="true" aria-label="Set limits">
+  <div class="modal__head">
+    <span>Limits for {{ period.strftime('%B %Y') }}</span>
+    <button type="button" class="modal__close"
+            onclick="this.closest('.modal').parentElement.innerHTML = ''"
+            aria-label="Close">&times;</button>
+  </div>
+
+  <form hx-post="/forms/budgets" hx-target="#modal" hx-swap="innerHTML" class="modal__body">
+    <input type="hidden" name="year" value="{{ period.year }}">
+    <input type="hidden" name="month" value="{{ period.month }}">
+
+    <p class="field__hint" style="margin:0 0 4px">
+      Leaving a box empty means that category is <b>untracked</b> this month,
+      which is not the same as a limit of zero — an untracked category still
+      counts toward the month's overall total, it just isn't measured against
+      anything.
+    </p>
+
+    <div class="limit-grid">
+      {% for category in categories %}
+        <label class="limit-row">
+          <span class="limit-row__name">{{ category.name }}</span>
+          <input class="input {% if errors['limit_' ~ category.id] %}is-invalid{% endif %}"
+                 type="text" name="limit_{{ category.id }}" inputmode="decimal"
+                 placeholder="no limit"
+                 value="{{ limits.get(category.id) | dollars if category.id in limits else '' }}">
+        </label>
+        {% if errors['limit_' ~ category.id] %}
+          <p class="form-error">{{ category.name }}: {{ errors['limit_' ~ category.id] }}</p>
+        {% endif %}
+      {% else %}
+        <p class="muted" style="margin:0">No expense categories yet.</p>
+      {% endfor %}
+    </div>
+
+    <div class="modal__actions">
+      <button type="button" class="btn btn--quiet"
+              onclick="this.closest('.modal').parentElement.innerHTML = ''">Cancel</button>
+      <button type="submit" class="btn">Save limits</button>
+    </div>
+  </form>
+</div>

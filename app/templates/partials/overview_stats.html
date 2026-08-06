@@ -1,0 +1,36 @@
+{# The hx-* attributes live on the root element and are part of what gets
+   swapped, so the panel keeps its subscription after every refresh. Drop them
+   and it would update exactly once, then silently stop. #}
+<section class="grid-4"
+         id="panel-stats"
+         hx-get="/partials/overview/stats?year={{ period.year }}&month={{ period.month }}"
+         hx-trigger="ledger-changed from:body"
+         hx-swap="outerHTML">
+
+  <div class="stat stat--accent">
+    <span class="stat__label">Net worth</span>
+    <span class="stat__value num">{{ worth.net_worth_cents | money }}</span>
+    <span class="stat__note">{{ worth.account_count }} accounts</span>
+  </div>
+
+  <div class="stat">
+    <span class="stat__label">Spent in {{ period.strftime('%B') }}</span>
+    <span class="stat__value num">{{ budget.total_spent_cents | money }}</span>
+    <span class="stat__note num">of {{ budget.total_limit_cents | money }} budgeted</span>
+  </div>
+
+  <div class="stat">
+    <span class="stat__label">Left this month</span>
+    <span class="stat__value num {% if budget.is_over %}money--negative{% else %}money--positive{% endif %}">
+      {{ budget.total_remaining_cents | money }}
+    </span>
+    <span class="stat__note">across all categories</span>
+  </div>
+
+  <div class="stat">
+    <span class="stat__label">Owed</span>
+    <span class="stat__value num money--negative">{{ worth.liabilities_cents | money }}</span>
+    <span class="stat__note">credit cards</span>
+  </div>
+
+</section>

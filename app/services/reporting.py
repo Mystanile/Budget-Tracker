@@ -11,7 +11,60 @@ from datetime import date
 from sqlalchemy import and_, func, select
 from sqlalchemy.orm import Session
 
-from app.models import BUDGETED_TYPES, Account, Budget, Category, Goal, Transaction
+from app.models import BUDGETED_TYPES, LIABILITY_TYPES, Account, Budget, Category, Goal, Transaction
+
+
+def account_balances(session: Session) -> list[dict]:
+    """Every account with its balance.
+
+    There is no stored balance column anywhere — a balance is SUM(amount_cents)
+    over the account's transactions, so it can never drift from the ledger.
+    Liability accounts hold naturally negative balances, which is what makes
+    net worth a plain sum with no sign flipping.
+    """
+    statement = (
+        select(
+            Account.id,
+            Account.name,
+            Account.type,
+            func.coalesce(func.sum(Transaction.amount_cents), 0).label("balance_cents"),
+        )
+        .select_from(Account)
+        # In the ON clause, not a WHERE: an account with no transactions yet
+        # must still appear, showing zero.
+        .outerjoin(Transaction, Transaction.account_id == Account.id)
+        .group_by(Account.id, Account.name, Account.type)
+        .order_by(Account.name)
+    )
+
+    return [
+        {
+            "account_id": row.id,
+            "name": row.name,
+            "type": row.type,
+            "balance_cents": row.balance_cents,
+            "is_liability": row.type in LIABILITY_TYPES,
+        }
+        for row in session.execute(statement)
+    ]
+
+
+def net_worth(session: Session) -> dict:
+    """Assets, liabilities, and the difference.
+
+    Net worth is SUM(amount_cents) across every transaction in the database —
+    one rule, because liabilities are already negative.
+    """
+    accounts = account_balances(session)
+    assets = sum(a["balance_cents"] for a in accounts if not a["is_liability"])
+    liabilities = sum(a["balance_cents"] for a in accounts if a["is_liability"])
+    return {
+        "assets_cents": assets,
+        # Reported positive, since "owed" reads better than a negative number.
+        "liabilities_cents": -liabilities,
+        "net_worth_cents": assets + liabilities,
+        "account_count": len(accounts),
+    }
 
 
 def month_bounds(year: int, month: int) -> tuple[date, date]:
@@ -133,6 +186,155 @@ def monthly_budget_report(session: Session, year: int, month: int) -> dict:
         "total_remaining_cents": total_limit - total_spent,
         "is_over": total_spent > total_limit,
     }
+
+
+def money_flow(session: Session, year: int, month: int) -> dict:
+    """Where a month's money came from and where it went, as a flow graph.
+
+    Income sources feed a single hub; the hub feeds spending categories. The
+    two sides rarely match, so the difference becomes its own node — money not
+    spent shows as "Unspent", and spending beyond income shows as drawn from
+    savings. Without that the diagram would silently fail to balance, which is
+    exactly the sort of quiet wrongness this app exists to avoid.
+
+    Transfers are absent by construction: moving money between your own
+    accounts is not income and not spending.
+    """
+    start, end = month_bounds(year, month)
+
+    income_rows = session.execute(
+        select(
+            func.coalesce(Category.name, "Other income").label("name"),
+            func.sum(Transaction.amount_cents).label("cents"),
+        )
+        .select_from(Transaction)
+        .outerjoin(Category, Category.id == Transaction.category_id)
+        .where(
+            Transaction.type == "income",
+            Transaction.occurred_on >= start,
+            Transaction.occurred_on <= end,
+        )
+        .group_by(Category.name)
+        .order_by(func.sum(Transaction.amount_cents).desc())
+    ).all()
+
+    spend_rows = session.execute(
+        select(
+            func.coalesce(Category.name, "Uncategorised").label("name"),
+            (-func.sum(Transaction.amount_cents)).label("cents"),
+        )
+        .select_from(Transaction)
+        .outerjoin(Category, Category.id == Transaction.category_id)
+        .where(
+            Transaction.type.in_(BUDGETED_TYPES),
+            Transaction.occurred_on >= start,
+            Transaction.occurred_on <= end,
+        )
+        .group_by(Category.name)
+        .order_by((-func.sum(Transaction.amount_cents)).desc())
+    ).all()
+
+    over_budget = {
+        line["category_name"]
+        for line in monthly_budget_report(session, year, month)["categories"]
+        if line["is_over"]
+    }
+
+    hub = "Budget"
+    nodes: list[dict] = []
+    links: list[dict] = []
+
+    # `side` tells the chart which way to hang each label. Without it the
+    # right-hand column's labels are drawn past the edge of the canvas and
+    # clipped, leaving those nodes unnamed — and the labels are the only thing
+    # identifying them, since the palette encodes direction rather than category.
+    total_income = 0
+    for row in income_rows:
+        if row.cents <= 0:
+            continue
+        total_income += row.cents
+        nodes.append({"name": row.name, "role": "income", "side": "left"})
+        links.append({"source": row.name, "target": hub, "value": row.cents})
+
+    nodes.append({"name": hub, "role": "hub", "side": "hub"})
+
+    total_spend = 0
+    for row in spend_rows:
+        # A category can net out negative for a month if refunds exceeded
+        # spending. It has no width in a flow diagram, so it is left out.
+        if row.cents <= 0:
+            continue
+        total_spend += row.cents
+        nodes.append(
+            {
+                "name": row.name,
+                "role": "over" if row.name in over_budget else "expense",
+                "side": "right",
+            }
+        )
+        links.append({"source": hub, "target": row.name, "value": row.cents})
+
+    difference = total_income - total_spend
+    if difference > 0:
+        nodes.append({"name": "Unspent", "role": "income", "side": "right"})
+        links.append({"source": hub, "target": "Unspent", "value": difference})
+    elif difference < 0:
+        nodes.insert(0, {"name": "From savings", "role": "income", "side": "left"})
+        links.insert(0, {"source": "From savings", "target": hub, "value": -difference})
+
+    return {
+        "year": year,
+        "month": month,
+        "nodes": nodes,
+        "links": links,
+        "total_income_cents": total_income,
+        "total_spend_cents": total_spend,
+        "difference_cents": difference,
+    }
+
+
+def net_worth_history(session: Session, months: int = 12, today: date | None = None) -> dict:
+    """Net worth at the end of each of the last N months.
+
+    Built by summing each month's movement and running a total forward, so a
+    month with no transactions still gets a point carrying the previous
+    balance rather than dropping out of the series and leaving a gap.
+    """
+    today = today or date.today()
+
+    rows = session.execute(
+        select(
+            func.strftime("%Y-%m", Transaction.occurred_on).label("ym"),
+            func.sum(Transaction.amount_cents).label("cents"),
+        )
+        .group_by("ym")
+        .order_by("ym")
+    ).all()
+
+    if not rows:
+        return {"points": []}
+
+    movement = {row.ym: row.cents for row in rows}
+
+    first_year, first_month = (int(part) for part in rows[0].ym.split("-"))
+    cursor = date(first_year, first_month, 1)
+    last = date(today.year, today.month, 1)
+
+    running = 0
+    series: list[dict] = []
+    while cursor <= last:
+        running += movement.get(cursor.strftime("%Y-%m"), 0)
+        series.append(
+            {
+                "period": cursor.strftime("%Y-%m"),
+                "label": cursor.strftime("%b %Y"),
+                "net_worth_cents": running,
+            }
+        )
+        total = cursor.year * 12 + cursor.month  # month index, avoids day arithmetic
+        cursor = date(total // 12, total % 12 + 1, 1)
+
+    return {"points": series[-months:]}
 
 
 def goal_progress(

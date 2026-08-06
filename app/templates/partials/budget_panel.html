@@ -1,0 +1,108 @@
+<div id="panel-budgets"
+     hx-get="/partials/budgets?year={{ period.year }}&month={{ period.month }}"
+     hx-trigger="ledger-changed from:body"
+     hx-swap="outerHTML"
+     style="display:flex;flex-direction:column;gap:var(--s-3)">
+
+  <section class="grid-4">
+    <div class="stat">
+      <span class="stat__label">Budgeted</span>
+      <span class="stat__value num">{{ budget.total_limit_cents | money }}</span>
+      <span class="stat__note">{{ budget_lines | length }} categories</span>
+    </div>
+    <div class="stat">
+      <span class="stat__label">Spent</span>
+      <span class="stat__value num">{{ budget.total_spent_cents | money }}</span>
+      <span class="stat__note num">{{ budget.budgeted_spent_cents | money }} within budget</span>
+    </div>
+    <div class="stat">
+      <span class="stat__label">Remaining</span>
+      <span class="stat__value num {% if budget.is_over %}money--negative{% else %}money--positive{% endif %}">
+        {{ budget.total_remaining_cents | money }}
+      </span>
+      <span class="stat__note">{% if budget.is_over %}over budget{% else %}still available{% endif %}</span>
+    </div>
+    <div class="stat">
+      <span class="stat__label">Untracked</span>
+      <span class="stat__value num">{{ budget.unbudgeted_spent_cents | money }}</span>
+      <span class="stat__note">spent with no limit set</span>
+    </div>
+  </section>
+
+  <div class="card">
+    <div class="card__head">
+      <h2>By category · {{ period.strftime('%B %Y') }}</h2>
+      <span class="month-nav">
+        {# A month with no budget rows is a valid state, so these never 404. #}
+        <a class="tab" href="/budgets?year={{ previous_period.year }}&month={{ previous_period.month }}"
+           title="{{ previous_period.strftime('%B %Y') }}">←</a>
+        <a class="tab" href="/budgets">Today</a>
+        <a class="tab" href="/budgets?year={{ next_period.year }}&month={{ next_period.month }}"
+           title="{{ next_period.strftime('%B %Y') }}">→</a>
+      </span>
+    </div>
+
+    <div class="card__body">
+      {% for line in budget_lines %}
+        <div class="meter-row">
+          <span class="cat">{{ line.category_name }}</span>
+
+          <span class="meter {% if line.is_over %}meter--over{% endif %}">
+            <span style="width: {{ line.percent_used | bar_width }}%"></span>
+          </span>
+
+          <span class="pct num {% if line.is_over %}pct--over{% endif %}">
+            {{ line.percent_used | percent }}
+          </span>
+
+          <span class="vals num">
+            <b>{{ line.spent_cents | money }}</b> / {{ line.limit_cents | money }}
+          </span>
+        </div>
+      {% else %}
+        <p class="muted" style="margin:0">
+          Nothing budgeted for {{ period.strftime('%B %Y') }}.
+          A category with no row here is untracked that month — which is not the
+          same as a limit of zero.
+        </p>
+      {% endfor %}
+    </div>
+  </div>
+
+  {% if budget.unbudgeted or budget.uncategorised_spent_cents %}
+    <div class="card">
+      <div class="card__head">
+        <h2>Spent without a limit</h2>
+        <span class="muted num">{{ budget.unbudgeted_spent_cents | money }}</span>
+      </div>
+
+      <div class="scroll-x">
+        <table class="data">
+          <tbody>
+            {% for line in budget.unbudgeted %}
+              <tr>
+                <td>{{ line.category_name }}</td>
+                <td class="muted">no limit set this month</td>
+                <td class="amt num">{{ line.spent_cents | money }}</td>
+              </tr>
+            {% endfor %}
+            {% if budget.uncategorised_spent_cents %}
+              <tr>
+                <td class="muted">Uncategorised</td>
+                <td class="muted">no category assigned</td>
+                <td class="amt num">{{ budget.uncategorised_spent_cents | money }}</td>
+              </tr>
+            {% endif %}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="card__body" style="padding-top:0">
+        <p class="muted" style="margin:0;font-size:var(--fs-label)">
+          This spending is not measured against any category limit, but it does
+          count against the month's overall total.
+        </p>
+      </div>
+    </div>
+  {% endif %}
+</div>

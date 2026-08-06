@@ -1,0 +1,47 @@
+<div class="card"
+     id="panel-overview-budget"
+     hx-get="/partials/overview/budget?year={{ period.year }}&month={{ period.month }}"
+     hx-trigger="ledger-changed from:body"
+     hx-swap="outerHTML">
+
+  <div class="card__head">
+    <h2>Budget · {{ period.strftime('%B %Y') }}</h2>
+    <span class="muted num">
+      {{ budget.total_spent_cents | money }} of {{ budget.total_limit_cents | money }}
+    </span>
+  </div>
+
+  <div class="card__body">
+    {% for line in budget_lines %}
+      <div class="meter-row">
+        <span class="cat">{{ line.category_name }}</span>
+
+        {# The fill caps at 100% so it cannot overflow its track, while the
+           number beside it reports the real figure. #}
+        <span class="meter {% if line.is_over %}meter--over{% endif %}">
+          <span style="width: {{ line.percent_used | bar_width }}%"></span>
+        </span>
+
+        <span class="pct num {% if line.is_over %}pct--over{% endif %}">
+          {{ line.percent_used | percent }}
+        </span>
+
+        <span class="vals num">
+          <b>{{ line.spent_cents | money }}</b> / {{ line.limit_cents | money }}
+        </span>
+      </div>
+    {% else %}
+      <p class="muted" style="margin:0">
+        Nothing budgeted for {{ period.strftime('%B') }} yet.
+      </p>
+    {% endfor %}
+
+    {% if budget.unbudgeted %}
+      <p class="muted" style="margin:0;font-size:var(--fs-label)">
+        Plus {{ budget.unbudgeted_spent_cents | money }} spent in
+        {{ budget.unbudgeted | length }} categor{{ 'y' if budget.unbudgeted | length == 1 else 'ies' }}
+        with no limit set.
+      </p>
+    {% endif %}
+  </div>
+</div>

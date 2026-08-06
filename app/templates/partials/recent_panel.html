@@ -1,0 +1,32 @@
+<div class="card"
+     id="panel-recent"
+     hx-get="/partials/recent"
+     hx-trigger="ledger-changed from:body"
+     hx-swap="outerHTML">
+
+  <div class="card__head">
+    <h2>Recent</h2>
+    <span class="muted">last {{ recent | length }}</span>
+  </div>
+
+  <div class="scroll-x">
+    <table class="data">
+      <tbody>
+        {% for tx in recent %}
+          <tr>
+            <td class="num" style="width:74px">{{ tx.occurred_on.strftime('%d %b') }}</td>
+            <td>{{ tx.description or tx.type | title }}</td>
+            <td class="muted">{{ tx.category_name or '—' }}</td>
+            <td class="amt num {% if tx.amount_cents < 0 %}money--negative{% else %}money--positive{% endif %}">
+              {{ tx.amount_cents | money }}
+            </td>
+          </tr>
+        {% else %}
+          {# Jinja's for-loop has an {% else %} that runs when the list is
+             empty. An empty state is part of the design, not an afterthought. #}
+          <tr><td class="muted" style="padding:16px">No transactions yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>

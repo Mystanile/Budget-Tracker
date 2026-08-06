@@ -1,0 +1,171 @@
+{# The quick-add dialog.
+
+   Re-rendered by the server whenever validation fails, with the submitted
+   values still in place — so a bad amount never costs you the rest of the
+   form. That is the whole reason this posts to HTMX rather than doing a
+   normal browser submit. #}
+
+<div class="modal__scrim" onclick="this.parentElement.innerHTML = ''"></div>
+
+<div class="modal" role="dialog" aria-modal="true" aria-label="Add transaction">
+  <div class="modal__head">
+    <span>Add transaction</span>
+    <button type="button" class="modal__close"
+            onclick="this.closest('.modal').parentElement.innerHTML = ''"
+            aria-label="Close">&times;</button>
+  </div>
+
+  <form hx-post="/forms/transaction" hx-target="#modal" hx-swap="innerHTML"
+        class="modal__body">
+
+    {% if errors._ %}
+      <p class="form-error form-error--top">{{ errors._ }}</p>
+    {% endif %}
+
+    {# Changing type re-renders the form, because a transfer needs two account
+       pickers and an adjustment needs a direction. Asking the server keeps
+       one definition of what each type requires instead of duplicating those
+       rules in JavaScript. #}
+    <div class="seg">
+      {% for option in types %}
+        <label class="seg__option {% if values.type == option %}is-on{% endif %}">
+          <input type="radio" name="type" value="{{ option }}"
+                 {% if values.type == option %}checked{% endif %}
+                 hx-post="/forms/transaction/preview"
+                 hx-target="#modal" hx-swap="innerHTML"
+                 hx-include="closest form">
+          {{ option | title }}
+        </label>
+      {% endfor %}
+    </div>
+
+    <div class="field">
+      <span class="field__label">Amount</span>
+      <div>
+        <input class="input {% if errors.amount %}is-invalid{% endif %}"
+               type="text" name="amount" inputmode="decimal" placeholder="0.00"
+               value="{{ values.amount or '' }}" autofocus>
+        {% if errors.amount %}<p class="form-error">{{ errors.amount }}</p>{% endif %}
+      </div>
+    </div>
+
+    {% if values.type == 'transfer' %}
+      <div class="field">
+        <span class="field__label">From</span>
+        <select class="input {% if errors.from_account_id %}is-invalid{% endif %}" name="account_id">
+          <option value="">Choose…</option>
+          {% for account in accounts %}
+            <option value="{{ account.account_id }}"
+              {% if values.account_id == account.account_id %}selected{% endif %}>
+              {{ account.name }}
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <span class="field__label">To</span>
+        <div>
+          <select class="input" name="to_account_id">
+            <option value="">Choose…</option>
+            {% for account in accounts %}
+              <option value="{{ account.account_id }}"
+                {% if values.to_account_id == account.account_id %}selected{% endif %}>
+                {{ account.name }}
+              </option>
+            {% endfor %}
+          </select>
+          {% if errors.to_account_id %}<p class="form-error">{{ errors.to_account_id }}</p>{% endif %}
+        </div>
+      </div>
+    {% else %}
+      <div class="field">
+        <span class="field__label">Account</span>
+        <div>
+          <select class="input {% if errors.account_id %}is-invalid{% endif %}" name="account_id">
+            <option value="">Choose…</option>
+            {% for account in accounts %}
+              <option value="{{ account.account_id }}"
+                {% if values.account_id == account.account_id %}selected{% endif %}>
+                {{ account.name }}
+              </option>
+            {% endfor %}
+          </select>
+          {% if errors.account_id %}<p class="form-error">{{ errors.account_id }}</p>{% endif %}
+        </div>
+      </div>
+    {% endif %}
+
+    {% if values.type == 'adjustment' %}
+      {# An adjustment can go either way — a market gain or a correction down —
+         so it is the one type whose sign is not implied by the type alone. #}
+      <div class="field">
+        <span class="field__label">Direction</span>
+        <div class="seg seg--pair">
+          <label class="seg__option {% if values.direction != 'decrease' %}is-on{% endif %}">
+            <input type="radio" name="direction" value="increase"
+                   {% if values.direction != 'decrease' %}checked{% endif %}> Increase
+          </label>
+          <label class="seg__option {% if values.direction == 'decrease' %}is-on{% endif %}">
+            <input type="radio" name="direction" value="decrease"
+                   {% if values.direction == 'decrease' %}checked{% endif %}> Decrease
+          </label>
+        </div>
+      </div>
+    {% endif %}
+
+    {% if values.type in ('expense', 'income', 'refund') %}
+      <div class="field">
+        <span class="field__label">Category</span>
+        <div>
+          <select class="input {% if errors.category_id %}is-invalid{% endif %}" name="category_id">
+            <option value="">None</option>
+            {% for category in categories %}
+              {% if (values.type == 'income') == (category.kind == 'income') %}
+                <option value="{{ category.id }}"
+                  {% if values.category_id == category.id %}selected{% endif %}>
+                  {{ category.name }}
+                </option>
+              {% endif %}
+            {% endfor %}
+          </select>
+          {% if errors.category_id %}<p class="form-error">{{ errors.category_id }}</p>{% endif %}
+        </div>
+      </div>
+    {% endif %}
+
+    {% if values.type in ('transfer', 'income') %}
+      <div class="field">
+        <span class="field__label">Goal</span>
+        <select class="input" name="goal_id">
+          <option value="">None</option>
+          {% for goal in goals %}
+            <option value="{{ goal.id }}"
+              {% if values.goal_id == goal.id %}selected{% endif %}>{{ goal.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    {% endif %}
+
+    <div class="field">
+      <span class="field__label">Date</span>
+      <div>
+        <input class="input {% if errors.occurred_on %}is-invalid{% endif %}"
+               type="date" name="occurred_on"
+               value="{{ values.occurred_on or today.isoformat() }}">
+        {% if errors.occurred_on %}<p class="form-error">{{ errors.occurred_on }}</p>{% endif %}
+      </div>
+    </div>
+
+    <div class="field">
+      <span class="field__label">Note</span>
+      <input class="input" type="text" name="description" maxlength="200"
+             placeholder="Optional" value="{{ values.description or '' }}">
+    </div>
+
+    <div class="modal__actions">
+      <button type="button" class="btn btn--quiet"
+              onclick="this.closest('.modal').parentElement.innerHTML = ''">Cancel</button>
+      <button type="submit" class="btn">Save</button>
+    </div>
+  </form>
+</div>

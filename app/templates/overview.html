@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+
+{% block title %}Overview · Budget Tracker{% endblock %}
+
+{% block toolbar_actions %}
+  <span class="muted num" style="margin-right:8px">{{ period.strftime('%B %Y') }}</span>
+  <button class="btn" hx-get="/forms/transaction" hx-target="#modal">Add</button>
+{% endblock %}
+
+
+{% block content %}
+  {# Each panel is a partial that also serves itself from /partials/*. The page
+     renders them inline on first load; after that they refresh independently
+     whenever a write emits `ledger-changed`. #}
+  {% include "partials/overview_stats.html" %}
+  {% include "partials/overview_budget.html" %}
+
+  <div class="grid-2">
+    {% include "partials/flow_panel.html" %}
+    {% include "partials/networth_panel.html" %}
+  </div>
+
+  {% include "partials/recent_panel.html" %}
+{% endblock %}

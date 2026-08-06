@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+
+{% block title %}Goals · Budget Tracker{% endblock %}
+
+{% block toolbar_actions %}
+  <button class="btn" hx-get="/forms/goal" hx-target="#modal">New goal</button>
+{% endblock %}
+
+
+{% block content %}
+  {% include "partials/goals_panel.html" %}
+{% endblock %}

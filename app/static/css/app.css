@@ -1,18 +1,1048 @@
-/* Project styles layered on top of Pico. Kept deliberately thin for now —
-   the real styling pass is Phase 3 Task 21. */
+/* ==========================================================================
+   Budget Tracker — design tokens and primitives
+
+   The visual system follows Figma: a neutral grey canvas with floating
+   panels, dense small type, tight radii, and a single blue accent carrying
+   every emphasis. Green and red are reserved for under and over budget and
+   are never used decoratively.
+
+   Nothing below styles a specific screen. Page layout lives in the
+   templates; this file is the vocabulary they are built from.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   Tokens
+   -------------------------------------------------------------------------- */
 
 :root {
-  --money-positive: #1a7f37;
-  --money-negative: #c9372c;
+  color-scheme: light dark;
+
+  /* Surfaces */
+  --canvas: #f0f0f0;
+  --panel: #ffffff;
+  --panel-2: #f5f5f5; /* inputs, meter tracks, segmented controls */
+  --panel-3: #ebebeb; /* hover */
+  --border: #e6e6e6;
+  --border-strong: #d4d4d4;
+
+  /* Ink */
+  --text-1: #1e1e1e; /* values, headings */
+  --text-2: #757575; /* labels */
+  --text-3: #b3b3b3; /* secondary detail, placeholders */
+
+  /* Accent — active state, primary action, data fills */
+  --blue: #0d99ff;
+  --blue-hover: #0b87e3;
+  --blue-ink: #ffffff;
+  --blue-soft: #e5f4ff;
+
+  /* Semantic. Not decoration: these mean under and over budget. */
+  --green: #14ae5c;
+  --red: #d93a1c; /* text-safe contrast */
+  --red-fill: #f24822; /* Figma's red, for fills rather than text */
+  --red-soft: #fdeae7;
+
+  --shadow-card: 0 2px 14px rgba(0, 0, 0, 0.09), 0 0 0 1px rgba(0, 0, 0, 0.04);
+  --shadow-dialog: 0 12px 40px rgba(0, 0, 0, 0.28);
+
+  /* Radii — controls stay tight, panels get a little more */
+  --r-control: 5px;
+  --r-button: 6px;
+  --r-card: 10px;
+  --r-dialog: 12px;
+
+  /* Spacing, in steps of 4 */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 20px;
+  --s-6: 24px;
+
+  /* Type. Deliberately small — density is the point. */
+  --fs-label: 11px;
+  --fs-body: 12px;
+  --fs-value: 19px;
+
+  --font-ui: Inter, system-ui, -apple-system, "Segoe UI Variable Text", "Segoe UI", sans-serif;
+
+  /* Chart colours are their own set, not the UI accents.
+     Validated for colourblind separation and contrast against the chart
+     surface — see docs/decisions.md. Light mode falls just under 3:1 against
+     the panel, which is permitted only because every mark is directly
+     labelled and a data table sits beneath each chart. */
+  --chart-in: #14ae5c; /* money arriving */
+  --chart-out: #0d99ff; /* money leaving */
+  --chart-over: #f24822; /* a category past its limit */
+  --chart-ink: #757575;
+  --chart-grid: #ececec;
 }
 
-/* Money is always right-aligned with fixed-width digits so columns of
-   figures line up on the decimal. */
-.money {
+/* Dark mode re-picks each step rather than inverting the light palette, so
+   the accent stays legible against a dark panel. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --canvas: #1e1e1e;
+    --panel: #2c2c2c;
+    --panel-2: #3a3a3a;
+    --panel-3: #444444;
+    --border: #444444;
+    --border-strong: #555555;
+
+    --text-1: #ffffff;
+    --text-2: #b3b3b3;
+    --text-3: #7a7a7a;
+
+    --blue: #55b6ff;
+    --blue-hover: #7ac6ff;
+    --blue-ink: #06283d;
+    --blue-soft: #10314a;
+
+    --green: #3dd68c;
+    --red: #ff7a63;
+    --red-fill: #f24822;
+    --red-soft: #3d1d17;
+
+    --shadow-card: 0 2px 14px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.04);
+    --shadow-dialog: 0 12px 40px rgba(0, 0, 0, 0.55);
+
+    /* Re-stepped for a dark surface rather than reused: the light values sit
+       above the lightness band a dark chart needs. */
+    --chart-in: #189e60;
+    --chart-out: #2782cc;
+    --chart-over: #c94a38;
+    --chart-ink: #b3b3b3;
+    --chart-grid: #333333;
+  }
+}
+
+/* An explicit choice always wins over the OS preference, in both directions,
+   so a theme toggle can be added later without fighting the media query. */
+:root[data-theme="dark"] {
+  --canvas: #1e1e1e;
+  --panel: #2c2c2c;
+  --panel-2: #3a3a3a;
+  --panel-3: #444444;
+  --border: #444444;
+  --border-strong: #555555;
+
+  --text-1: #ffffff;
+  --text-2: #b3b3b3;
+  --text-3: #7a7a7a;
+
+  --blue: #55b6ff;
+  --blue-hover: #7ac6ff;
+  --blue-ink: #06283d;
+  --blue-soft: #10314a;
+
+  --green: #3dd68c;
+  --red: #ff7a63;
+  --red-fill: #f24822;
+  --red-soft: #3d1d17;
+
+  --shadow-card: 0 2px 14px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.04);
+  --shadow-dialog: 0 12px 40px rgba(0, 0, 0, 0.55);
+
+  --chart-in: #189e60;
+  --chart-out: #2782cc;
+  --chart-over: #c94a38;
+  --chart-ink: #b3b3b3;
+  --chart-grid: #333333;
+}
+
+:root[data-theme="light"] {
+  --canvas: #f0f0f0;
+  --panel: #ffffff;
+  --panel-2: #f5f5f5;
+  --panel-3: #ebebeb;
+  --border: #e6e6e6;
+  --border-strong: #d4d4d4;
+
+  --text-1: #1e1e1e;
+  --text-2: #757575;
+  --text-3: #b3b3b3;
+
+  --blue: #0d99ff;
+  --blue-hover: #0b87e3;
+  --blue-ink: #ffffff;
+  --blue-soft: #e5f4ff;
+
+  --green: #14ae5c;
+  --red: #d93a1c;
+  --red-fill: #f24822;
+  --red-soft: #fdeae7;
+
+  --shadow-card: 0 2px 14px rgba(0, 0, 0, 0.09), 0 0 0 1px rgba(0, 0, 0, 0.04);
+  --shadow-dialog: 0 12px 40px rgba(0, 0, 0, 0.28);
+
+  --chart-in: #14ae5c;
+  --chart-out: #0d99ff;
+  --chart-over: #f24822;
+  --chart-ink: #757575;
+  --chart-grid: #ececec;
+}
+
+/* --------------------------------------------------------------------------
+   Base
+   -------------------------------------------------------------------------- */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--canvas);
+  color: var(--text-1);
+  font-family: var(--font-ui);
+  font-size: var(--fs-body);
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  margin: 0;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+a {
+  color: var(--blue);
+  text-decoration: none;
+}
+
+/* Keyboard users need to see where they are. */
+:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+  border-radius: var(--r-control);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Money. Tabular figures keep columns of digits aligned on the decimal —
+   without this, a column of amounts visibly wobbles. */
+.num {
   font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+}
+
+.money--positive {
+  color: var(--green);
+}
+.money--negative {
+  color: var(--red);
+}
+
+/* --------------------------------------------------------------------------
+   App shell
+   -------------------------------------------------------------------------- */
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s-1);
+  padding: 7px 10px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+  /* The toolbar stays put while a long ledger scrolls under it, so Add is
+     always one click away — the action this app exists for. */
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
+
+.toolbar__nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+
+.toolbar__logo {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin-right: var(--s-2);
+  border-radius: var(--r-control);
+  background: var(--blue);
+  color: var(--blue-ink);
+  font-size: var(--fs-body);
+  font-weight: 700;
+}
+
+.toolbar__spacer {
+  margin-left: auto;
+}
+
+.tab {
+  padding: 5px 10px;
+  border-radius: var(--r-control);
+  color: var(--text-2);
+  font-weight: 450;
+}
+
+.tab:hover {
+  background: var(--panel-2);
+}
+
+.tab[aria-current="page"] {
+  background: var(--blue-soft);
+  color: var(--blue);
+  font-weight: 600;
+}
+
+.canvas {
+  /* Capped and centred: on a wide monitor an uncapped dashboard stretches
+     stat tiles to absurd widths and pushes the amount column miles from the
+     description it belongs to. */
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: var(--s-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+
+/* --------------------------------------------------------------------------
+   Panels
+   -------------------------------------------------------------------------- */
+
+.card {
+  background: var(--panel);
+  border-radius: var(--r-card);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+}
+
+.card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+  padding: 9px var(--s-3);
+  border-bottom: 1px solid var(--border);
+}
+
+.card__head h2,
+.card__head h3 {
+  font-size: var(--fs-label);
+  font-weight: 650;
+}
+
+.card__body {
+  padding: var(--s-3);
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+/* --------------------------------------------------------------------------
+   Stat tiles
+   -------------------------------------------------------------------------- */
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--s-3);
+  background: var(--panel);
+  border-radius: var(--r-card);
+  box-shadow: var(--shadow-card);
+}
+
+.stat__label {
+  font-size: var(--fs-label);
+  color: var(--text-2);
+  font-weight: 500;
+}
+
+.stat__value {
+  font-size: var(--fs-value);
+  font-weight: 620;
+  letter-spacing: -0.02em;
+}
+
+.stat__note {
+  font-size: var(--fs-label);
+  color: var(--text-3);
+}
+
+.stat--accent {
+  background: var(--blue);
+}
+.stat--accent .stat__label {
+  color: color-mix(in srgb, var(--blue-ink) 72%, transparent);
+}
+.stat--accent .stat__value,
+.stat--accent .stat__note {
+  color: var(--blue-ink);
+}
+
+/* --------------------------------------------------------------------------
+   Meters — spend against a limit
+   -------------------------------------------------------------------------- */
+
+.meter {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--panel-2);
+  overflow: hidden;
+}
+
+.meter > span {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--blue);
+}
+
+/* Over budget is the only case that changes colour, and it always ships with
+   a visible label too — colour alone is not an accessible signal. */
+.meter--over > span {
+  background: var(--red-fill);
+}
+
+.tag {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+}
+
+.tag--over {
+  background: var(--red-soft);
+  color: var(--red);
+}
+
+/* --------------------------------------------------------------------------
+   Controls
+   -------------------------------------------------------------------------- */
+
+.btn {
+  padding: 6px 11px;
+  border: 0;
+  border-radius: var(--r-button);
+  background: var(--blue);
+  color: var(--blue-ink);
+  font-family: inherit;
+  font-size: var(--fs-body);
+  font-weight: 550;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.btn:hover {
+  background: var(--blue-hover);
+}
+
+.btn--quiet {
+  background: transparent;
+  color: var(--text-2);
+  border: 1px solid var(--border-strong);
+}
+
+.btn--quiet:hover {
+  background: var(--panel-2);
+}
+
+.field {
+  display: grid;
+  grid-template-columns: 62px 1fr;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.field__label {
+  font-size: var(--fs-label);
+  color: var(--text-2);
+}
+
+.input,
+select.input {
+  width: 100%;
+  padding: 5px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--r-control);
+  background: var(--panel-2);
+  color: var(--text-1);
+  font-family: inherit;
+  font-size: var(--fs-body);
+}
+
+.input:focus {
+  outline: none;
+  border-color: var(--blue);
+  background: var(--panel);
+  box-shadow: 0 0 0 2px var(--blue-soft);
+}
+
+/* --------------------------------------------------------------------------
+   Tables
+   -------------------------------------------------------------------------- */
+
+.data {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-body);
+}
+
+.data th {
+  padding: var(--s-2) var(--s-3);
+  border-bottom: 1px solid var(--border);
+  color: var(--text-3);
+  font-size: var(--fs-label);
+  font-weight: 600;
+  text-align: left;
+}
+
+.data td {
+  padding: 7px var(--s-3);
+  border-bottom: 1px solid var(--border);
+  color: var(--text-2);
+}
+
+.data tr:last-child td {
+  border-bottom: 0;
+}
+
+.data td.amt {
   text-align: right;
+  color: var(--text-1);
+  font-weight: 600;
+}
+
+/* Wide content scrolls inside its own container so the page never does. */
+.scroll-x {
+  overflow-x: auto;
+}
+
+/* --------------------------------------------------------------------------
+   Utilities
+   -------------------------------------------------------------------------- */
+
+.grid-4 {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--s-3);
+}
+
+.grid-2 {
+  display: grid;
+  grid-template-columns: 1.45fr 1fr;
+  gap: var(--s-3);
+}
+
+.muted {
+  color: var(--text-2);
+}
+
+/* --------------------------------------------------------------------------
+   Budget meter rows
+   -------------------------------------------------------------------------- */
+
+.meter-row {
+  display: grid;
+  /* name · bar · percent · amounts */
+  grid-template-columns: 112px 1fr 52px 132px;
+  align-items: center;
+  gap: var(--s-3);
+}
+
+.meter-row .cat {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  color: var(--text-2);
+}
+
+.meter-row .pct {
+  text-align: right;
+  font-size: var(--fs-label);
+  color: var(--text-3);
+}
+
+/* Over budget. The number itself crossing 100 is the signal; colour only
+   reinforces it, so this still reads without seeing the red. */
+.meter-row .pct--over {
+  color: var(--red);
+  font-weight: 650;
+}
+
+.meter-row .vals {
+  text-align: right;
+  font-size: var(--fs-label);
+  color: var(--text-3);
+}
+
+.meter-row .vals b {
+  color: var(--text-1);
+  font-weight: 600;
+}
+
+/* --------------------------------------------------------------------------
+   Filters and paging
+   -------------------------------------------------------------------------- */
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  padding: var(--s-3);
+  border-bottom: 1px solid var(--border);
+}
+
+.filters .input {
+  width: auto;
+  min-width: 128px;
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  padding: var(--s-3);
+  border-top: 1px solid var(--border);
+  font-size: var(--fs-label);
+}
+
+.month-nav {
+  display: flex;
+  gap: 2px;
+}
+
+/* --------------------------------------------------------------------------
+   Badges — small state markers. Always carry a word, never colour alone.
+   -------------------------------------------------------------------------- */
+
+.badge {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--panel-2);
+  color: var(--text-2);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: lowercase;
+  vertical-align: 1px;
+}
+
+.badge--expense,
+.badge--liability {
+  background: var(--red-soft);
+  color: var(--red);
+}
+
+.badge--income,
+.badge--refund,
+.badge--done {
+  background: color-mix(in srgb, var(--green) 14%, transparent);
+  color: var(--green);
+}
+
+.badge--transfer,
+.badge--goal,
+.badge--asset {
+  background: var(--blue-soft);
+  color: var(--blue);
+}
+
+/* --------------------------------------------------------------------------
+   Goals
+   -------------------------------------------------------------------------- */
+
+.goal {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.goal__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-3);
+}
+
+.goal__name {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  color: var(--text-1);
+  font-weight: 550;
+}
+
+.goal__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-2);
+  font-size: var(--fs-label);
+  color: var(--text-3);
+}
+
+.goal__meta b {
+  color: var(--text-1);
+  font-weight: 600;
+}
+
+.goal__account {
+  font-size: var(--fs-label);
+  color: var(--text-3);
+  padding-top: 2px;
+}
+
+.goal__account b {
+  color: var(--text-2);
+  font-weight: 600;
+}
+
+/* --------------------------------------------------------------------------
+   Dialogs
+   -------------------------------------------------------------------------- */
+
+.modal-root:empty {
+  display: none;
+}
+
+.modal__scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgba(0, 0, 0, 0.32);
+}
+
+.modal {
+  position: fixed;
+  z-index: 41;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(360px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+  background: var(--panel);
+  border-radius: var(--r-dialog);
+  box-shadow: var(--shadow-dialog), 0 0 0 1px var(--border);
+}
+
+.modal--narrow {
+  width: min(320px, calc(100vw - 32px));
+}
+.modal--wide {
+  width: min(440px, calc(100vw - 32px));
+}
+
+.modal__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px var(--s-3);
+  border-bottom: 1px solid var(--border);
+  font-size: var(--fs-label);
+  font-weight: 650;
+}
+
+.modal__close {
+  border: 0;
+  background: none;
+  color: var(--text-3);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 2px;
+}
+
+.modal__close:hover {
+  color: var(--text-1);
+}
+
+.modal__body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: var(--s-3);
+}
+
+.modal__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 7px;
+  padding-top: 2px;
+}
+
+/* --------------------------------------------------------------------------
+   Form feedback
+   -------------------------------------------------------------------------- */
+
+.field__hint {
+  margin: 4px 0 0;
+  font-size: 10px;
+  line-height: 1.4;
+  color: var(--text-3);
+}
+
+.form-error {
+  margin: 4px 0 0;
+  font-size: 10px;
+  line-height: 1.4;
+  color: var(--red);
+  font-weight: 550;
+}
+
+.form-error--top {
+  margin: 0 0 2px;
+  padding: 7px 9px;
+  border-radius: var(--r-control);
+  background: var(--red-soft);
+  font-size: var(--fs-label);
+}
+
+.input.is-invalid {
+  border-color: var(--red);
+  box-shadow: 0 0 0 2px var(--red-soft);
+}
+
+/* --------------------------------------------------------------------------
+   Segmented control — a radio group that reads as a switch
+   -------------------------------------------------------------------------- */
+
+.seg {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--r-button);
+  background: var(--panel-2);
+}
+
+.seg--pair .seg__option {
+  flex: 1;
+}
+
+.seg__option {
+  flex: 1;
+  text-align: center;
+  padding: 4px 2px;
+  border-radius: var(--r-control);
+  font-size: 10px;
+  color: var(--text-2);
+  cursor: pointer;
   white-space: nowrap;
 }
 
-.money--positive { color: var(--money-positive); }
-.money--negative { color: var(--money-negative); }
+.seg__option input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.seg__option.is-on {
+  background: var(--panel);
+  color: var(--text-1);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+}
+
+/* Keyboard focus has to survive the hidden radio. */
+.seg__option:focus-within {
+  outline: 2px solid var(--blue);
+  outline-offset: 1px;
+}
+
+/* --------------------------------------------------------------------------
+   Budget limit grid
+   -------------------------------------------------------------------------- */
+
+.limit-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.limit-row {
+  display: grid;
+  grid-template-columns: 1fr 110px;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.limit-row__name {
+  color: var(--text-2);
+}
+
+/* --------------------------------------------------------------------------
+   Charts
+   -------------------------------------------------------------------------- */
+
+.chart {
+  width: 100%;
+  min-height: 220px;
+}
+
+.chart--flow {
+  height: 260px;
+}
+
+.chart--line {
+  height: 220px;
+}
+
+.chart__empty {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  margin: 0;
+  color: var(--text-3);
+  font-size: var(--fs-label);
+}
+
+/* The same figures as text, for anyone the chart does not serve. */
+.chart__table > summary {
+  color: var(--text-3);
+  font-size: var(--fs-label);
+  cursor: pointer;
+  padding: 4px 0;
+  list-style: none;
+}
+
+.chart__table > summary::before {
+  content: "▸ ";
+}
+
+.chart__table[open] > summary::before {
+  content: "▾ ";
+}
+
+.chart__table > summary:hover {
+  color: var(--text-2);
+}
+
+/* --------------------------------------------------------------------------
+   Row actions
+   -------------------------------------------------------------------------- */
+
+.row-delete {
+  border: 0;
+  background: none;
+  color: var(--text-3);
+  font-size: 14px;
+  line-height: 1;
+  padding: 2px 5px;
+  border-radius: var(--r-control);
+  cursor: pointer;
+  opacity: 0;
+}
+
+tr:hover .row-delete,
+.row-delete:focus-visible {
+  opacity: 1;
+}
+
+.row-delete:hover {
+  background: var(--red-soft);
+  color: var(--red);
+}
+
+/* --------------------------------------------------------------------------
+   Interaction feedback
+   -------------------------------------------------------------------------- */
+
+/* HTMX marks the element making a request. Dimming the panel that is
+   refreshing shows something is happening without a spinner that would flash
+   for 30ms and read as a glitch. */
+.htmx-request {
+  opacity: 0.55;
+  transition: opacity 0.12s ease-out;
+}
+
+.btn,
+.tab,
+.row-delete,
+.modal__close {
+  transition:
+    background-color 0.12s ease-out,
+    color 0.12s ease-out,
+    opacity 0.12s ease-out;
+}
+
+.btn--icon {
+  min-width: 52px;
+  text-align: center;
+}
+
+.data tbody tr {
+  transition: background-color 0.1s ease-out;
+}
+
+.data tbody tr:hover td {
+  background: var(--panel-2);
+}
+
+/* Rows are dense, so the hover target needs to read as one unit rather than
+   individual cells. */
+.data tbody tr:hover td:first-child {
+  box-shadow: inset 2px 0 0 var(--blue);
+}
+
+@media (max-width: 860px) {
+  .grid-4 {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .grid-2 {
+    grid-template-columns: 1fr;
+  }
+  /* Tight windows drop the percent column — the bar and the amounts carry it. */
+  .meter-row {
+    grid-template-columns: 92px 1fr 108px;
+  }
+  .meter-row .pct {
+    display: none;
+  }
+  .filters .input {
+    flex: 1 1 128px;
+  }
+  .chart--flow {
+    height: 320px;
+  }
+}
+
+@media (max-width: 560px) {
+  .grid-4 {
+    grid-template-columns: 1fr;
+  }
+  .canvas {
+    padding: var(--s-3) var(--s-2);
+  }
+  .toolbar {
+    padding: 7px var(--s-2);
+  }
+  /* Row actions live behind hover on a pointer; on touch there is no hover,
+     so they stay visible. */
+  .row-delete {
+    opacity: 1;
+  }
+}
+
+@media (hover: none) {
+  .row-delete {
+    opacity: 1;
+  }
+}
