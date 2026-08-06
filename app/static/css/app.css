@@ -1,0 +1,18 @@
+/* Project styles layered on top of Pico. Kept deliberately thin for now —
+   the real styling pass is Phase 3 Task 21. */
+
+:root {
+  --money-positive: #1a7f37;
+  --money-negative: #c9372c;
+}
+
+/* Money is always right-aligned with fixed-width digits so columns of
+   figures line up on the decimal. */
+.money {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.money--positive { color: var(--money-positive); }
+.money--negative { color: var(--money-negative); }

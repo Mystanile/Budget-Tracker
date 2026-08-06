@@ -1,0 +1,56 @@
+[project]
+name = "budget-tracker"
+version = "0.1.0"
+description = "Personal budget tracker: multiple accounts, monthly category budgets, and savings goals."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    "sqlalchemy>=2.0",
+    "alembic>=1.14",
+    "jinja2>=3.1",
+    "python-multipart>=0.0.20",
+    "pydantic-settings>=2.6",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    # Starlette 1.4+ deprecates plain httpx for its TestClient.
+    "httpx2>=0.29",
+    "ruff>=0.8",
+]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle errors
+    "W",   # pycodestyle warnings
+    "F",   # pyflakes — undefined names, unused imports
+    "I",   # isort — import ordering
+    "UP",  # pyupgrade — modern syntax
+    "B",   # bugbear — likely bugs (mutable default args, etc.)
+    "SIM", # simplify — redundant constructs
+    "C4",  # comprehensions
+    "RUF", # ruff-specific
+]
+# Line length is enforced by the formatter, not the linter, so E501 would
+# only ever fire on things the formatter deliberately left alone (URLs, etc.).
+ignore = ["E501"]
+
+[tool.ruff.format]
+docstring-code-format = true
+
+[tool.pytest.ini_options]
+# `package = false` above means the project is not installed into the venv,
+# so pytest needs the project root on sys.path to import `app`.
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "-ra"
