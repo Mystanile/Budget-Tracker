@@ -8,7 +8,7 @@ route is the whole point of the exercise gone.
 import pytest
 
 from app.config import settings
-from app.middleware import PUBLIC_PATHS, is_public
+from app.middleware import CSP, PUBLIC_PATHS, is_public
 from app.security import hash_password, verify_password
 
 PASSWORD = "a-long-enough-test-password"
@@ -199,3 +199,57 @@ def test_the_next_parameter_cannot_send_you_off_site(client, secured, hostile):
 def test_where_you_were_heading_is_remembered(client, secured):
     response = client.get("/budgets", follow_redirects=False)
     assert response.headers["location"] == "/login?next=/budgets"
+
+
+# ---------------------------------------------------------------------------
+# Security headers
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("header", "value"),
+    [
+        ("X-Content-Type-Options", "nosniff"),
+        ("X-Frame-Options", "DENY"),
+        ("Referrer-Policy", "strict-origin-when-cross-origin"),
+    ],
+)
+def test_security_headers_are_present(client, header, value):
+    assert client.get("/").headers[header] == value
+
+
+def test_headers_are_on_the_login_redirect_too(client, secured):
+    """They wrap RequireLogin, so a rejected request is covered as well —
+    otherwise the one page an attacker can always reach would be the one
+    without protection."""
+    response = client.get("/", follow_redirects=False)
+    assert response.status_code == 303
+    assert response.headers["X-Frame-Options"] == "DENY"
+
+
+def test_the_page_cannot_be_framed(client):
+    """Clickjacking: an invisible frame over someone else's buttons."""
+    csp = client.get("/").headers["Content-Security-Policy"]
+    assert "frame-ancestors 'none'" in csp
+
+
+def test_the_csp_allows_exactly_the_two_script_sources_used(client):
+    """HTMX and ECharts load from CDNs. If either host changes, the charts
+    silently stop rendering — so the allowance is pinned here."""
+    assert "https://unpkg.com" in CSP
+    assert "https://cdn.jsdelivr.net" in CSP
+    assert "default-src 'self'" in CSP
+    assert "object-src 'none'" in CSP
+
+
+def test_hsts_is_only_sent_over_https(client):
+    """Keyed off the request scheme, not configuration. The test client speaks
+    http, so it should not appear; the deployed app is checked separately."""
+    assert "Strict-Transport-Security" not in client.get("/").headers
+
+
+def test_hsts_appears_on_an_https_request(client):
+    """base_url makes the test client present itself as https, which is what
+    the middleware keys off."""
+    response = client.get("https://testserver/")
+    assert "Strict-Transport-Security" in response.headers

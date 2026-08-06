@@ -36,6 +36,64 @@ class RequireLogin(BaseHTTPMiddleware):
         return _rejection(request)
 
 
+class SecurityHeaders(BaseHTTPMiddleware):
+    """Headers that tell the browser how to treat this site.
+
+    None of these fix a hole in the app; they narrow what a browser will do
+    with a response if something else goes wrong. For a page showing bank
+    balances that is worth the four lines.
+    """
+
+    async def dispatch(self, request: Request, call_next):
+        response = await call_next(request)
+        headers = response.headers
+
+        # Never guess a content type from the bytes. MIME sniffing is how a
+        # file that should be inert gets executed as a script.
+        headers.setdefault("X-Content-Type-Options", "nosniff")
+
+        # Clickjacking: without this, any site can put this app in an
+        # invisible frame over their own buttons and harvest the clicks.
+        headers.setdefault("X-Frame-Options", "DENY")
+
+        # Do not hand the full URL to external sites. Paths here carry account
+        # and category ids.
+        headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+
+        headers.setdefault("Content-Security-Policy", CSP)
+
+        # Keyed off the actual request scheme rather than a config flag: a
+        # browser is required to ignore HSTS received over plain http anyway,
+        # so sending it from a local dev server is noise at best. uvicorn runs
+        # with --proxy-headers in the container, so this sees https behind the
+        # host's TLS termination.
+        if request.url.scheme == "https":
+            headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+
+        return response
+
+
+# 'unsafe-inline' is present for a reason rather than laziness: the theme is
+# applied by an inline script in <head> (deferring it flashes the wrong theme
+# on every load), dialogs close via inline onclick, and the templates set
+# widths with style attributes. Jinja autoescapes, and no user input is ever
+# rendered as HTML, so the injection surface this would otherwise cover is
+# already closed.
+CSP = "; ".join(
+    [
+        "default-src 'self'",
+        "script-src 'self' 'unsafe-inline' https://unpkg.com https://cdn.jsdelivr.net",
+        "style-src 'self' 'unsafe-inline'",
+        "img-src 'self' data:",
+        "connect-src 'self'",
+        "form-action 'self'",
+        "base-uri 'self'",
+        "frame-ancestors 'none'",
+        "object-src 'none'",
+    ]
+)
+
+
 def _rejection(request: Request) -> Response:
     """Turn "not logged in" into whatever the caller can actually use."""
     # An API caller wants a status code, not a login page.

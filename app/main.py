@@ -6,7 +6,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
 from app.config import settings
-from app.middleware import RequireLogin
+from app.middleware import RequireLogin, SecurityHeaders
 from app.routers import (
     accounts,
     auth,
@@ -30,6 +30,9 @@ app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 # second: RequireLogin reads request.session, which does not exist until
 # SessionMiddleware has run.
 app.add_middleware(RequireLogin)
+# Added after RequireLogin, so it wraps it — which means the headers land on
+# the login redirects too, not only on pages that made it through.
+app.add_middleware(SecurityHeaders)
 app.add_middleware(
     SessionMiddleware,
     # A throwaway key when login is off — nothing is being protected, and
