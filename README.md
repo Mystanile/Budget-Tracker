@@ -152,7 +152,7 @@ fly ssh console -C "cat /data/budget.db" > backup.db   # keep this out of the re
 ## Development
 
 ```bash
-uv run pytest           # 165 tests, about 1.5 seconds
+uv run pytest           # 195 tests, about 5 seconds
 uv run ruff format
 uv run ruff check --fix
 uv run alembic check    # catches model/schema drift before you write a migration
@@ -189,7 +189,7 @@ in place.
 
 ## What it deliberately doesn't do
 
-No accounts or login; it runs locally against a SQLite file. Single currency
+No user accounts — one password, because there's one of me. Single currency
 (CAD). No recurring transactions, no bank import, no mobile layout beyond
 basic responsiveness. Those were cut to keep the first version finishable, not
 because they'd be hard to add.
