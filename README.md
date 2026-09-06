@@ -116,7 +116,7 @@ restarts and deploys. `fly.toml` and the `Dockerfile` are set up for
 [Fly.io](https://fly.io); any host that gives you a persistent volume works
 the same way.
 
-You don't need Docker locally — Fly builds remotely.
+You don't need Docker locally.
 
 ```bash
 fly launch --no-deploy          # decline its offer to rewrite fly.toml
@@ -129,7 +129,7 @@ fly deploy
 ```
 
 If you installed the CLI through winget rather than Fly's own installer, the
-command is `flyctl` — no `fly` alias is created. And quote the secrets in
+command is `flyctl`,no `fly` alias is created. And quote the secrets in
 single quotes: the hash contains `$`, which most shells will otherwise try to
 expand.
 
@@ -138,7 +138,7 @@ machine and one database file, so there's no window where two versions race
 each other, and a deploy can never land code ahead of its schema.
 
 **It stays on one machine deliberately.** SQLite expects a single writer, and
-a volume can only be mounted by one machine anyway — so `min_machines_running`
+a volume can only be mounted by one machine anyway, so `min_machines_running`
 is 0 and it scales to one, not out. It sleeps when idle and wakes on the next
 request, which costs a second or two on the first page load.
 
@@ -162,7 +162,7 @@ Tests build their own throwaway database from the migrations and never touch
 your real one. One of them asserts exactly that, because a test suite that
 writes to real financial records would be a bad thing to discover late.
 
-`scripts/seed.py` generates a fixed, realistic dataset — the screenshots above
+`scripts/seed.py` generates a fixed, realistic dataset, adn the screenshots above
 are from it. It refuses to run against a database that already has data unless
 you pass `--reset`.
 
@@ -184,12 +184,12 @@ docs/decisions.md    why everything is the way it is
 ## Built with
 
 Python, FastAPI, SQLAlchemy, SQLite, Jinja, HTMX and ECharts. No frontend build
-step and no Node toolchain — the interactivity is server-rendered HTML swapped
+step and no Node toolchain. The interactivity is server-rendered HTML swapped
 in place.
 
 ## What it deliberately doesn't do
 
-No user accounts — one password, because there's one of me. Single currency
+No user accounts. One password, because there's one of me. Single currency
 (CAD). No recurring transactions, no bank import, no mobile layout beyond
 basic responsiveness. Those were cut to keep the first version finishable, not
 because they'd be hard to add.
@@ -197,5 +197,4 @@ because they'd be hard to add.
 ## A note on privacy
 
 Every database file is gitignored, and the screenshots in this README are from
-generated fake data rather than my actual finances. If you fork this, keep it
-that way — git history remembers what you delete.
+generated fake data rather than my actual finances.
