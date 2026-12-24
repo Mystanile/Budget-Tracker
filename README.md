@@ -3,6 +3,9 @@
 A budget tracker I built for myself, because every spreadsheet I tried got
 credit cards wrong.
 
+Python, FastAPI, SQLAlchemy, SQLite and HTMX. 203 tests. Runs on your own
+machine or in one small container.
+
 ![The overview page](docs/screenshots/overview.png)
 
 ## Why it exists
@@ -15,14 +18,13 @@ to it.
 
 **Paying the card counts as spending, again.** You already recorded the $80 of
 groceries when you bought them. If the $500 payment also counts, you've
-double-counted, and your spending totals are quietly inflated.
+double-counted, and your spending totals are too high.
 
 **Changing this year's budget rewrites last year's numbers.** If your grocery
 limit lives in one cell and every month points at it, raising it in June makes
-March look like it went fine. Historical figures should be immutable.
+March look like it went fine. The past should stay as it was.
 
-This app is an attempt to get those right, and the data model is built around
-them rather than patched afterwards.
+This app gets those three right, and the data model is built around them.
 
 ## What it does
 
@@ -39,13 +41,12 @@ them rather than patched afterwards.
 
 ## The parts worth looking at
 
-If you're reading this as a code sample, these are the decisions that took the
-most thought. All of them are written up properly in
-[docs/decisions.md](docs/decisions.md).
+If you're reading this as a code sample, start here. These decisions took the
+most thought, and [docs/decisions.md](docs/decisions.md) explains each one.
 
-**Money is stored as integer cents, and parsed with `Decimal`.** Floats are 
+**Money is stored as integer cents, and parsed with `Decimal`.** Floats are
 dangerous here: `int(float("0.29") * 100)` is `28`, not `29`. Across
-the first 200,000 cent values, 9,174 of them convert wrongly that way — about
+the first 200,000 cent values, 9,174 of them convert wrongly that way, about
 one in twenty-two. Frequent enough to corrupt a ledger, scattered enough that
 hand-picked test cases miss it.
 
@@ -61,7 +62,7 @@ be edited, and a test asserts the invariant holds even after a *failed* write.
 
 **Budget limits are one row per category per month.** A single limit per
 category would be simpler, but changing it would retroactively rewrite every
-past month's report — which is the third spreadsheet problem above.
+past month's report, which is the third spreadsheet problem above.
 
 **Business logic doesn't know HTTP exists.** Services take a session and plain
 data. The HTML routes and the JSON API call the same functions, so the view
@@ -71,8 +72,8 @@ layer could be replaced without touching the application.
 
 ## Signing in
 
-Locally there's no login — with no password configured, the app doesn't ask
-for one, which is what you want on your own machine.
+Locally there's no login. With no password configured, the app doesn't ask for
+one, which is what you want on your own machine.
 
 Anywhere reachable from the internet, set a password:
 
@@ -89,7 +90,7 @@ cookies with a new key on every restart and log you straight back out.
 
 It's one password rather than user accounts, because there's one of me. Real
 accounts would mean a `user_id` on every table and a scoping clause in every
-query — a rewrite of the data layer for a capability nobody needs.
+query, a rewrite of the data layer for a capability nobody needs.
 
 ## Running it
 
@@ -106,7 +107,7 @@ uv run uvicorn app.main:app --reload
 Then open <http://127.0.0.1:8000>. There's an interactive API browser at
 <http://127.0.0.1:8000/docs>.
 
-Configuration is optional — every setting has a working default. Copy
+Configuration is optional. Every setting has a working default. Copy
 `.env.example` to `.env` if you want to change one.
 
 ## Deploying it
@@ -129,7 +130,7 @@ fly deploy
 ```
 
 If you installed the CLI through winget rather than Fly's own installer, the
-command is `flyctl`,no `fly` alias is created. And quote the secrets in
+command is `flyctl`, because no `fly` alias is created. Quote the secrets in
 single quotes: the hash contains `$`, which most shells will otherwise try to
 expand.
 
@@ -152,7 +153,7 @@ fly ssh console -C "cat /data/budget.db" > backup.db   # keep this out of the re
 ## Development
 
 ```bash
-uv run pytest           # 195 tests, about 5 seconds
+uv run pytest           # 203 tests, a few seconds
 uv run ruff format
 uv run ruff check --fix
 uv run alembic check    # catches model/schema drift before you write a migration
@@ -162,7 +163,7 @@ Tests build their own throwaway database from the migrations and never touch
 your real one. One of them asserts exactly that, because a test suite that
 writes to real financial records would be a bad thing to discover late.
 
-`scripts/seed.py` generates a fixed, realistic dataset, adn the screenshots above
+`scripts/seed.py` generates a fixed, realistic dataset, and the screenshots above
 are from it. It refuses to run against a database that already has data unless
 you pass `--reset`.
 
@@ -170,10 +171,10 @@ you pass `--reset`.
 
 ```
 app/
-  models.py          SQLAlchemy models — mirror the migrations, don't create them
+  models.py          SQLAlchemy models; they mirror the migrations, not create them
   schemas.py         Pydantic: what may cross the HTTP boundary
   services/          the actual logic; imports no web framework
-  routers/           HTTP — pages, JSON API, forms, refreshable panels
+  routers/           HTTP: pages, JSON API, forms, refreshable panels
   templates/         Jinja, with each panel in partials/
   money.py           the only place dollars and cents convert
 migrations/          Alembic; the source of truth for the schema
