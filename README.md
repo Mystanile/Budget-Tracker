@@ -1,201 +1,52 @@
 # Budget Tracker
 
-A budget tracker I built for myself, because every spreadsheet I tried got
-credit cards wrong.
+A self-hosted web app that tracks accounts, monthly budgets and savings goals. I built it because my spreadsheets counted credit card purchases twice: once when I bought something, and again when I paid the card.
 
-Python, FastAPI, SQLAlchemy, SQLite and HTMX. 203 tests. Runs on your own
-machine or in one small container.
+Python, FastAPI, SQLAlchemy, SQLite and HTMX. 203 tests.
 
 ![The overview page](docs/screenshots/overview.png)
 
-## Why it exists
+*The screenshot uses generated data.*
 
-Spreadsheets fall down in the same three places, and all three matter:
+## Design decisions
 
-**Credit cards get treated like bank accounts.** A card balance
-is money you *owe*, so it has to subtract from your net worth rather than add
-to it.
+- **Money is stored as whole cents.** Floats lose money: in Python, `int(float("0.29") * 100)` is 28. Input goes through `Decimal`, and one file does every conversion.
+- **Balances are never stored.** A balance is always the sum of the account's transactions, so the two cannot disagree. Credit card balances are negative, so net worth is also a plain sum.
+- **A transfer is two linked rows that add up to zero.** A card payment is a transfer, so it never counts as spending. Both rows are written in one database transaction, and neither can be edited or deleted alone.
+- **Each month has its own budget row.** With one limit per category, a change in June would also change the report for March.
+- **The database enforces the rules.** Constraints reject an expense with a positive amount or a transfer without its group, even if the app code has a bug.
+- **The logic does not import the web framework.** The HTML pages and the JSON API call the same functions in `app/services`.
+- **Login covers every page by default.** It is middleware with a short list of public pages, so a new page cannot be left open by mistake. There is one password because the app has one user.
 
-**Paying the card counts as spending, again.** You already recorded the $80 of
-groceries when you bought them. If the $500 payment also counts, you've
-double-counted, and your spending totals are too high.
+[docs/decisions.md](docs/decisions.md) has the full reasoning, with the options I rejected.
 
-**Changing this year's budget rewrites last year's numbers.** If your grocery
-limit lives in one cell and every month points at it, raising it in June makes
-March look like it went fine. The past should stay as it was.
+## Run it
 
-This app gets those three right, and the data model is built around them.
-
-## What it does
-
-- Multiple accounts across asset types (chequing, savings, investment) and
-  liabilities (credit cards), with net worth derived from both
-- Monthly spending limits per category, with no rollover
-- Transfers between your own accounts, which never count as spending
-- Refunds, which reduce spending rather than counting as income
-- Savings goals, funded by tagging the transfers that pay into them
-- A flow diagram of where each month's money actually went, plus net worth
-  over time
-
-![Transactions](docs/screenshots/transactions.png)
-
-## The parts worth looking at
-
-If you're reading this as a code sample, start here. These decisions took the
-most thought, and [docs/decisions.md](docs/decisions.md) explains each one.
-
-**Money is stored as integer cents, and parsed with `Decimal`.** Floats are
-dangerous here: `int(float("0.29") * 100)` is `28`, not `29`. Across
-the first 200,000 cent values, 9,174 of them convert wrongly that way, about
-one in twenty-two. Frequent enough to corrupt a ledger, scattered enough that
-hand-picked test cases miss it.
-
-**A balance is always `SUM(amount_cents)`.** There is no stored balance column
-anywhere, so nothing can drift out of agreement with the transactions behind
-it. Liabilities hold naturally negative balances, which makes net worth a
-plain sum with no sign-flipping special case.
-
-**A transfer is two linked rows summing to zero.** That keeps the balance rule
-above universally true, at the cost of an invariant to protect: every transfer
-group must hold exactly two legs. One module can write them, single legs can't
-be edited, and a test asserts the invariant holds even after a *failed* write.
-
-**Budget limits are one row per category per month.** A single limit per
-category would be simpler, but changing it would retroactively rewrite every
-past month's report, which is the third spreadsheet problem above.
-
-**Business logic doesn't know HTTP exists.** Services take a session and plain
-data. The HTML routes and the JSON API call the same functions, so the view
-layer could be replaced without touching the application.
-
-![Savings goals](docs/screenshots/goals.png)
-
-## Signing in
-
-Locally there's no login. With no password configured, the app doesn't ask for
-one, which is what you want on your own machine.
-
-Anywhere reachable from the internet, set a password:
-
-```bash
-uv run python -m scripts.hash_password
-```
-
-That prints an `AUTH_PASSWORD_HASH` and a `SESSION_SECRET` to set as
-environment variables. Setting the hash is what switches login on. The app
-refuses to start with a hash but no secret, since that combination would sign
-cookies with a new key on every restart and log you straight back out.
-
-![Signing in](docs/screenshots/login.png)
-
-It's one password rather than user accounts, because there's one of me. Real
-accounts would mean a `user_id` on every table and a scoping clause in every
-query, a rewrite of the data layer for a capability nobody needs.
-
-## Running it
-
-You need [uv](https://docs.astral.sh/uv/). The Python version is pinned in
-`.python-version` and uv will fetch it if you don't have it.
+You need [uv](https://docs.astral.sh/uv/).
 
 ```bash
 uv sync
-uv run alembic upgrade head          # build the database
-uv run python -m scripts.seed        # optional: load realistic fake data
-uv run uvicorn app.main:app --reload
+uv run alembic upgrade head       # create the database
+uv run python -m scripts.seed     # optional: add sample data
+uv run uvicorn app.main:app
 ```
 
-Then open <http://127.0.0.1:8000>. There's an interactive API browser at
-<http://127.0.0.1:8000/docs>.
+Open <http://127.0.0.1:8000>. The API docs are at `/docs`. Run the tests with `uv run pytest`.
 
-Configuration is optional. Every setting has a working default. Copy
-`.env.example` to `.env` if you want to change one.
+## Deploy it
 
-## Deploying it
+The `Dockerfile` and `fly.toml` are set up for one small machine on [Fly.io](https://fly.io) with a disk for the SQLite file. Keep it at one machine, because SQLite allows one writer at a time.
 
-It runs as a container with a mounted disk, so the SQLite file survives
-restarts and deploys. `fly.toml` and the `Dockerfile` are set up for
-[Fly.io](https://fly.io); any host that gives you a persistent volume works
-the same way.
-
-You don't need Docker locally.
+Set a password before you put it online. Without one, the app has no login.
 
 ```bash
-fly launch --no-deploy          # decline its offer to rewrite fly.toml
+fly launch --no-deploy                    # keep the existing fly.toml
 fly volumes create budget_data --size 1
-
-uv run python -m scripts.hash_password
-fly secrets set AUTH_PASSWORD_HASH='scrypt$...' SESSION_SECRET='...'
-
+uv run python -m scripts.hash_password    # prints the two values below
+fly secrets set AUTH_PASSWORD_HASH='...' SESSION_SECRET='...'
 fly deploy
 ```
 
-If you installed the CLI through winget rather than Fly's own installer, the
-command is `flyctl`, because no `fly` alias is created. Quote the secrets in
-single quotes: the hash contains `$`, which most shells will otherwise try to
-expand.
+## Limits
 
-Migrations run at boot rather than as a separate release step. There's one
-machine and one database file, so there's no window where two versions race
-each other, and a deploy can never land code ahead of its schema.
-
-**It stays on one machine deliberately.** SQLite expects a single writer, and
-a volume can only be mounted by one machine anyway, so `min_machines_running`
-is 0 and it scales to one, not out. It sleeps when idle and wakes on the next
-request, which costs a second or two on the first page load.
-
-**Back it up.** This is the only copy of your ledger. Fly snapshots volumes
-daily, but pulling your own copy occasionally is worth the ten seconds:
-
-```bash
-fly ssh console -C "cat /data/budget.db" > backup.db   # keep this out of the repo
-```
-
-## Development
-
-```bash
-uv run pytest           # 203 tests, a few seconds
-uv run ruff format
-uv run ruff check --fix
-uv run alembic check    # catches model/schema drift before you write a migration
-```
-
-Tests build their own throwaway database from the migrations and never touch
-your real one. One of them asserts exactly that, because a test suite that
-writes to real financial records would be a bad thing to discover late.
-
-`scripts/seed.py` generates a fixed, realistic dataset, and the screenshots above
-are from it. It refuses to run against a database that already has data unless
-you pass `--reset`.
-
-## Layout
-
-```
-app/
-  models.py          SQLAlchemy models; they mirror the migrations, not create them
-  schemas.py         Pydantic: what may cross the HTTP boundary
-  services/          the actual logic; imports no web framework
-  routers/           HTTP: pages, JSON API, forms, refreshable panels
-  templates/         Jinja, with each panel in partials/
-  money.py           the only place dollars and cents convert
-migrations/          Alembic; the source of truth for the schema
-tests/
-docs/decisions.md    why everything is the way it is
-```
-
-## Built with
-
-Python, FastAPI, SQLAlchemy, SQLite, Jinja, HTMX and ECharts. No frontend build
-step and no Node toolchain. The interactivity is server-rendered HTML swapped
-in place.
-
-## What it deliberately doesn't do
-
-No user accounts. One password, because there's one of me. Single currency
-(CAD). No recurring transactions, no bank import, no mobile layout beyond
-basic responsiveness. Those were cut to keep the first version finishable, not
-because they'd be hard to add.
-
-## A note on privacy
-
-Every database file is gitignored, and the screenshots in this README are from
-generated fake data rather than my actual finances.
+One user, Canadian dollars only, no bank import and no recurring transactions.
